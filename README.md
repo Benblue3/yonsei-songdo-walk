@@ -17,7 +17,7 @@ http://localhost:3000 접속.
 테스트용 주소 옵션: `?t=20:30` (시간 고정), `?wx=rain|snow|fog|clear` (날씨 고정), `?overview` (멀리 줌아웃 허용)
 
 ## 조작
-WASD/방향키 이동 · Shift 달리기 · 마우스 드래그 시점 · 휠 줌 · Enter 채팅 (모바일은 조이스틱)
+WASD/방향키 이동 · Shift 달리기 · 마우스 드래그 시점 · 휠 줌 · Enter 채팅 · E 벤치에 앉기/일어나기 · M 바로가기(건물 지정 이동) (모바일은 조이스틱과 화면 버튼)
 
 ## 배포 (Render 무료)
 Render 대시보드 → New → Blueprint → 이 GitHub 저장소 선택 (`render.yaml` 자동 인식).
