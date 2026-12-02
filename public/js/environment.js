@@ -107,8 +107,24 @@ export function createEnvironment(scene, renderer, campus) {
   let hudT = 1, precipType = null;
   const col = new THREE.Color();
 
+  let indoor = false;
+  const INDOOR_BG = new THREE.Color('#1b1d21');
   return {
+    setIndoor(v) { indoor = v; },
     update(dt, px, pz) {
+      if (indoor) {
+        // 실내: 하늘·비·별 없이 천장 조명처럼 위에서 고르게 비춘다 (시계는 계속 갱신)
+        scene.background.copy(INDOOR_BG);
+        scene.fog.near = 400; scene.fog.far = 2000;
+        sun.position.set(px + 6, 22, pz + 16);
+        sun.target.position.set(px, 0, pz);
+        sun.intensity = 1.5; sun.color.set('#fff6ea'); sun.castShadow = true;
+        hemi.intensity = 1.05; hemi.color.set('#ffffff'); hemi.groundColor.set('#b9b0a0');
+        moon.intensity = 0;
+        starMat.opacity = 0;
+        precip.visible = false;
+        renderer.toneMappingExposure = 1;
+      }
       const now = seoulNow();
       const fb = fallbackSun(now.mo, now.d);
       const rise = wx.rise ?? fb.rise, set = wx.set ?? fb.set;
@@ -125,6 +141,8 @@ export function createEnvironment(scene, renderer, campus) {
       const night = 1 - dayF;
       const duskF = Math.max(0, 1 - Math.min(Math.abs(m - set), Math.abs(m - rise)) / 50) * (1 - gray * 0.8);
 
+      if (!indoor) {
+      hemi.groundColor.set('#6b6a55');
       // 하늘색
       col.copy(SKY.night).lerp(SKY.day, dayF);
       col.lerp(SKY.dusk, duskF * 0.55);
@@ -181,6 +199,8 @@ export function createEnvironment(scene, renderer, campus) {
         }
         pGeo.attributes.position.needsUpdate = true;
       } else precip.visible = false;
+
+      }
 
       // HUD 시계 (연도만 2014)
       hudT += dt;

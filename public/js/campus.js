@@ -63,31 +63,54 @@ const cross = (cx, cy, len, w) => {
   const dx = (Math.cos(r) * len) / 2, dy = (Math.sin(r) * len) / 2;
   return seg(cx - dx, cy - dy, cx + dx, cy + dy, w);
 };
-// 중앙 보행축(서문 → 도서관 광장). 네모난 잔디밭이 두 줄로 놓인다.
-export const AXIS = { x1: 168, y1: 172, x2: 548, y2: 410, w: 56 };
+// 중앙 보행축(서문 → 도서관 광장). 위성지도처럼 가운데에 네모난 잔디밭이 한 줄로 놓인다.
+export const AXIS = { x1: 168, y1: 172, x2: 572, y2: 425, w: 64 };
 export const PATHS = [
   seg(AXIS.x1, AXIS.y1, AXIS.x2, AXIS.y2, AXIS.w),
   seg(650, 488, 805, 585, 24),          // 도서관 뒤 → 동쪽
   seg(805, 585, 885, 612, 14),          // → 동문
-  cross(357, 357, 120, 10),             // 자유관B·A 사이
-  cross(505, 300, 150, 12),             // 테니스장·진리관A 쪽
-  seg(612, 380, 705, 285, 12),          // 진리관A·B 사이 → 2학사
-  seg(530, 430, 318, 708, 14),          // 광장 → 농구장 → 정문
-  seg(262, 296, 150, 430, 10),          // 축 → 1학사
+  cross(357, 357, 120, 12),             // 자유관B·A 사이
+  cross(505, 300, 150, 14),             // 테니스장·진리관A 쪽
+  seg(612, 380, 705, 285, 14),          // 진리관A·B 사이 → 2학사
+  seg(530, 430, 318, 708, 16),          // 광장 → 농구장 → 정문
+  seg(262, 296, 150, 430, 12),          // 축 → 1학사
   seg(270, 545, 720, 800, 12, 'road'),  // 남쪽 차도
   seg(690, 520, 615, 640, 12),          // 잔디광장 → 진리관D
   seg(250, 640, 318, 708, 12, 'road'),
+  seg(330, 150, 700, 172, 10, 'road'),  // 북쪽 순환도로
+  // 건물 사이 연결 보도 (위성지도의 포장 구간)
+  seg(575, 333, 666, 374, 16),          // 진리관A → 진리관B
+  seg(478, 440, 548, 520, 16),          // 종합관 → 진리관C
+  seg(548, 520, 645, 596, 16),          // 진리관C → 진리관D
+  seg(645, 596, 730, 620, 14),          // 진리관D → 바이젠관
+  seg(607, 455, 548, 520, 18),          // 도서관 → 진리관C
+  seg(396, 390, 478, 440, 14),          // 자유관A → 종합관
+  seg(318, 325, 250, 440, 10),          // 자유관B → 지혜관A
+  seg(250, 440, 228, 508, 10),          // 지혜관A → 1학사
+  seg(322, 492, 410, 548, 12),          // 풋살장 → 농구장
+  seg(410, 548, 488, 600, 12),          // 농구장 → 채플
+  seg(488, 600, 520, 655, 10),          // 채플 → 지혜관B
+  seg(520, 655, 488, 738, 10),          // 지혜관B → 실험주택
+  seg(432, 700, 488, 738, 10),          // 파워플랜트 → 실험주택
+  seg(666, 374, 735, 302, 14),          // 진리관B → 2학사E
+  seg(735, 302, 705, 232, 12),          // 2학사E → D
+  seg(666, 374, 780, 445, 12),          // 진리관B → 축구장
+  seg(780, 445, 868, 452, 10),          // 축구장 → 지혜관C
 ];
-// 포장 광장: 도서관 앞 광장 + 도서관 둘레
+// 포장 광장: 도서관 둘레 + 건물 사이 중앙 광장 (그 외 건물은 둘레에 보도를 깐다)
 export const PLAZAS = [
-  { x: 548, y: 418, w: 90, d: 80 },
   { x: 607, y: 455, w: 104, d: 96 },
+  { x: 590, y: 400, w: 150, d: 46 },   // 진리관A·B와 도서관 사이
+  { x: 520, y: 470, w: 70, d: 70 },    // 종합관·진리관C·도서관 사이
 ];
 // 도서관 동남쪽 큰 잔디광장
 const BIG_LAWN = { x: 700, y: 530, w: 95, d: 80 };
 
 export const SPAWN = (() => {
-  const p = toW(528, 398);
+  // 보행축 끝, 도서관 광장 가장자리에서 가운데 잔디밭 옆으로 비켜 선다
+  const a = toW(AXIS.x1, AXIS.y1), b = toW(AXIS.x2, AXIS.y2);
+  const len = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+  const p = { x: a.x + ux * (len - 24) - uz * 14, z: a.z + uz * (len - 24) + ux * 14 };
   return { x: p.x, z: p.z, yaw: Math.atan2(p.x, p.z) }; // 도서관을 바라보게
 })();
 
@@ -253,7 +276,7 @@ export function buildCampus(scene) {
     flat(g, BIG_LAWN.w, BIG_LAWN.d, '#6f9a52', 0.05);
     scene.add(g);
   }
-  buildAxisLawns(scene, blockers, benches, month);
+  buildAxisLawns(scene, blockers, benches, colliders, month);
 
   // 건물 / 시설
   for (const b of BUILDINGS) {
@@ -263,8 +286,9 @@ export function buildCampus(scene) {
     g.position.set(c.x, 0, c.z);
     g.rotation.y = -rad(ang);
     scene.add(g);
-    blockers.push(makeOBB(c.x, c.z, b.w / 2 + 3, b.d / 2 + 3, ang));
+    blockers.push(makeOBB(c.x, c.z, b.w / 2 + 7, b.d / 2 + 7, ang));
     let labelY = 3;
+    if (!b.kind) flat(g, b.w + 14, b.d + 14, '#cfc8ba', 0.042); // 건물 둘레 보도
 
     if (b.kind === 'track') {
       const oval = (rx, rz, color, y) => {
@@ -275,6 +299,12 @@ export function buildCampus(scene) {
       oval(b.w / 2, b.d / 2, '#b5533e', 0.03);
       oval(b.w / 2 - 11, b.d / 2 - 11, '#3f8a4a', 0.05);
       lineRect(g, b.w * 0.55, b.d * 0.6, 0.07);
+    } else if (b.id === '205') {
+      buildTennis(g, b, c, ang, colliders);
+    } else if (b.id === '303') {
+      buildFutsal(g, b, c, ang, colliders);
+    } else if (b.id === '507') {
+      buildBasketball(g, b, c, ang, colliders);
     } else if (b.kind === 'court') {
       flat(g, b.w, b.d, b.color, 0.05);
       lineRect(g, b.w - 3, b.d - 3);
@@ -358,9 +388,10 @@ export function buildCampus(scene) {
   }
 
   // 벤치 (길가) → 가로등 → 나무
-  buildPathBenches(blockers, colliders, benches);
+  const fields = BUILDINGS.filter((b) => b.kind).map((b) => { const c = toW(b.x, b.y); return makeOBB(c.x, c.z, b.w / 2 + 1, b.d / 2 + 1, b.a ?? A); });
+  buildPathBenches(blockers, colliders.concat(fields), benches);
   buildBenchMeshes(scene, benches, colliders);
-  const lamps = buildLamps(scene, colliders);
+  const lamps = buildLamps(scene, colliders.concat(fields));
   buildTrees(scene, blockers, month, colliders, benches);
 
   return {
@@ -373,6 +404,188 @@ export function buildCampus(scene) {
       lamps.set(f);
     },
   };
+}
+
+// ---------- 경기장 ----------
+const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+function courtLine(g, x1, z1, x2, z2, wd = 0.08, y = 0.075) {
+  const len = Math.hypot(x2 - x1, z2 - z1) + wd;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wd), lineMat);
+  m.rotation.x = -Math.PI / 2;
+  m.rotation.z = -Math.atan2(z2 - z1, x2 - x1);
+  m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+  g.add(m);
+}
+function courtArc(g, cx, cz, r, start, length, wd = 0.08, y = 0.075) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r - wd / 2, r + wd / 2, 48, 1, start, length), lineMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(cx, y, cz);
+  g.add(m);
+}
+function courtRect(g, x1, z1, x2, z2, wd) {
+  courtLine(g, x1, z1, x2, z1, wd); courtLine(g, x1, z2, x2, z2, wd);
+  courtLine(g, x1, z1, x1, z2, wd); courtLine(g, x2, z1, x2, z2, wd);
+}
+function netTexture(cell = 8, color = 'rgba(30,30,30,0.9)') {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.strokeStyle = color; g.lineWidth = 1.2;
+  for (let i = 0; i <= 64; i += cell) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function chainLinkTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(170,176,182,0.95)'; g.lineWidth = 2;
+  for (let i = -64; i <= 128; i += 16) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke();
+    g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// 벽(로컬 x1,z1→x2,z2)을 콜라이더로 등록
+function wallCollider(colliders, c, ang, x1, z1, x2, z2) {
+  const p = local2world(c, ang, (x1 + x2) / 2, (z1 + z2) / 2);
+  const along = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+  const half = Math.hypot(x2 - x1, z2 - z1) / 2;
+  colliders.push(makeOBB(p.x, p.z, along ? half : 0.12, along ? 0.12 : half, ang));
+}
+
+// 테니스장: 초록 바탕에 파란 코트 3면, 정식 라인, 네트, 파란 방풍막 펜스
+function buildTennis(g, b, c, ang, colliders) {
+  flat(g, b.w, b.d, '#3f8a55', 0.05);
+  const n = 3, gap = b.w / n;
+  const netMat = new THREE.MeshBasicMaterial({ map: netTexture(6), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  netMat.map.repeat.set(12, 1);
+  const postMat = new THREE.MeshStandardMaterial({ color: '#2b5e3b', metalness: 0.4 });
+  for (let i = 0; i < n; i++) {
+    const cx = -b.w / 2 + gap * (i + 0.5);
+    const cg = new THREE.Group(); cg.position.x = cx; g.add(cg);
+    flat(cg, 16.5, 34, '#3d6fb6', 0.06);
+    const DW = 10.97 / 2, SW = 8.23 / 2, BL = 23.77 / 2, SL = 6.4;
+    courtRect(cg, -DW, -BL, DW, BL, 0.08);
+    courtLine(cg, -SW, -BL, -SW, BL); courtLine(cg, SW, -BL, SW, BL);
+    courtLine(cg, -SW, -SL, SW, -SL); courtLine(cg, -SW, SL, SW, SL);
+    courtLine(cg, 0, -SL, 0, SL);
+    courtLine(cg, 0, -BL, 0, -BL + 0.2); courtLine(cg, 0, BL, 0, BL - 0.2);
+    // 네트 + 기둥
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 0.95), netMat);
+    net.position.set(0, 0.55, 0);
+    cg.add(net);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.06, 0.03), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+    tape.position.set(0, 1.05, 0); cg.add(tape);
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.07, 8), postMat);
+      post.position.set(s * 6.4, 0.53, 0); post.castShadow = true; cg.add(post);
+    }
+    wallCollider(colliders, c, ang, cx - 6.4, 0, cx + 6.4, 0);
+  }
+  windscreen(g, b.w, b.d, c, ang, colliders, '#2a62c9');
+}
+// 파란 방풍막이 붙은 펜스 (출입구 하나)
+function windscreen(g, w, d, c, ang, colliders, color) {
+  const meshMat = new THREE.MeshBasicMaterial({ map: chainLinkTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const screenMat = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.8 });
+  const H = 3.2;
+  const wall = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), r = -Math.atan2(z2 - z1, x2 - x1);
+    const mt = meshMat.clone(); mt.map = meshMat.map.clone(); mt.map.repeat.set(len / 1.2, H / 1.2); mt.map.needsUpdate = true;
+    const fenceMesh = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mt);
+    fenceMesh.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2); fenceMesh.rotation.y = r;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.4), screenMat);
+    scr.position.set((x1 + x2) / 2, 0.75, (z1 + z2) / 2); scr.rotation.y = r;
+    g.add(fenceMesh, scr);
+    wallCollider(colliders, c, ang, x1, z1, x2, z2);
+  };
+  wall(-w / 2, -d / 2, w / 2, -d / 2);
+  wall(-w / 2, -d / 2, -w / 2, d / 2);
+  wall(w / 2, -d / 2, w / 2, d / 2);
+  wall(-w / 2, d / 2, -2, d / 2); wall(2, d / 2, w / 2, d / 2); // 출입구
+}
+
+// 풋살장: 인조잔디 + 라인 + 골대, 높은 철장 케이지
+function buildFutsal(g, b, c, ang, colliders) {
+  flat(g, b.w, b.d, '#3e8c46', 0.05);
+  const L = 40 / 2, W = 20 / 2;
+  courtRect(g, -L, -W, L, W, 0.1);
+  courtLine(g, 0, -W, 0, W, 0.1);
+  courtArc(g, 0, 0, 3, 0, Math.PI * 2, 0.1);
+  for (const s of [-1, 1]) {
+    courtArc(g, s * L, 0, 6, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI, 0.1);
+    const goal = new THREE.Group();
+    goal.position.set(s * (L + 0.5), 0, 0);
+    const white = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+    for (const z of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2, 0.08), white); p.position.set(-s * 0.5, 1, z); goal.add(p); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.08), white); bar.position.set(-s * 0.5, 2, 0); goal.add(bar);
+    const netM = new THREE.MeshBasicMaterial({ map: netTexture(8, 'rgba(240,240,240,0.9)'), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), netM); back.position.set(s * 0.5, 1, 0); back.rotation.y = Math.PI / 2;
+    goal.add(back);
+    g.add(goal);
+  }
+  // 철장 케이지: 기둥 + 철망 벽 (높이 5m), 출입문 하나
+  const H = 5;
+  const meshTex = chainLinkTexture();
+  const postMat = new THREE.MeshStandardMaterial({ color: '#7d8389', metalness: 0.6, roughness: 0.4 });
+  const wall = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), r = -Math.atan2(z2 - z1, x2 - x1);
+    const tex = meshTex.clone(); tex.repeat.set(len / 1.0, H / 1.0); tex.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2); m.rotation.y = r;
+    g.add(m);
+    const n = Math.max(1, Math.round(len / 3));
+    for (let i = 0; i <= n; i++) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, H, 6), postMat);
+      p.position.set(x1 + ((x2 - x1) * i) / n, H / 2, z1 + ((z2 - z1) * i) / n); p.castShadow = true;
+      g.add(p);
+    }
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), postMat);
+    top.rotation.z = Math.PI / 2; top.rotation.y = r; top.position.set((x1 + x2) / 2, H, (z1 + z2) / 2);
+    g.add(top);
+    wallCollider(colliders, c, ang, x1, z1, x2, z2);
+  };
+  const w = b.w / 2, d = b.d / 2;
+  wall(-w, -d, w, -d); wall(-w, -d, -w, d); wall(w, -d, w, d);
+  wall(-w, d, -1.5, d); wall(1.5, d, w, d);
+}
+
+// 농구장: 초록 바탕 + 파란 코트, 정식 라인, 양쪽 골대
+function buildBasketball(g, b, c, ang, colliders) {
+  flat(g, b.w, b.d, '#4f8a6a', 0.05);
+  flat(g, 28, 15, '#6a9fd8', 0.06);
+  const L = 14, W = 7.5;
+  courtRect(g, -L, -W, L, W, 0.08);
+  courtLine(g, 0, -W, 0, W);
+  courtArc(g, 0, 0, 1.8, 0, Math.PI * 2);
+  const paint = new THREE.MeshBasicMaterial({ color: '#3f78b8' });
+  for (const s of [-1, 1]) {
+    const bx = s * L;
+    const key = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 4.9), paint);
+    key.rotation.x = -Math.PI / 2; key.position.set(bx - s * 2.9, 0.07, 0); g.add(key);
+    courtRect(g, bx, -2.45, bx - s * 5.8, 2.45, 0.08);
+    courtArc(g, bx - s * 5.8, 0, 1.8, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI);
+    // 3점 라인: 코너 직선 + 호
+    const hx = bx - s * 1.575;
+    courtLine(g, bx, -6.6, bx - s * 2.99, -6.6); courtLine(g, bx, 6.6, bx - s * 2.99, 6.6);
+    const th = Math.acos(6.6 / 6.75);
+    courtArc(g, hx, 0, 6.75, (s > 0 ? Math.PI : 0) - (Math.PI / 2 - th), Math.PI - 2 * th);
+    // 골대: 파란 기둥, 흰 백보드, 주황 림, 흰 그물
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.6, 10), new THREE.MeshStandardMaterial({ color: '#1f5fbf' }));
+    pole.position.set(bx + s * 1.1, 1.8, 0); pole.castShadow = true; g.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.1, 0.1), pole.material);
+    arm.position.set(bx - s * 0.05, 3.45, 0); g.add(arm);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+    board.position.set(bx - s * 1.2, 3.4, 0); g.add(board);
+    const sq = new THREE.Mesh(new THREE.PlaneGeometry(0.59, 0.45), new THREE.MeshBasicMaterial({ color: '#d33', side: THREE.DoubleSide }));
+    sq.rotation.y = Math.PI / 2; sq.position.set(bx - s * 1.23, 3.3, 0); g.add(sq);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 6, 20), new THREE.MeshStandardMaterial({ color: '#f26a1b' }));
+    rim.rotation.x = Math.PI / 2; rim.position.set(hx, 3.05, 0); g.add(rim);
+    const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.15, 0.4, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true }));
+    net.position.set(hx, 2.83, 0); g.add(net);
+    const p = local2world(c, ang, bx + s * 1.1, 0);
+    colliders.push(makeOBB(p.x, p.z, 0.15, 0.15, ang));
+  }
 }
 
 function fence(g, w, d) {
@@ -448,43 +661,6 @@ function addLibraryDetails(g, b, colliders, center, ang, benches) {
   sign.position.set(fx + 6.2, 1.5, 9); sign.rotation.y = -Math.PI / 2;
   g.add(sign);
 
-  // 흔들의자 + 꽃밭 (흰 울타리)
-  const frameW = new THREE.MeshStandardMaterial({ color: '#f2efe8' });
-  const seatMat = new THREE.MeshStandardMaterial({ color: '#8a5a3c' });
-  const palette = ['#ff6f91', '#ffc75f', '#f9f871', '#ff9671', '#d65db1', '#ffffff'];
-  for (const [sx, sz] of [[fx - 16, -24], [fx - 16, 24]]) {
-    const sw = new THREE.Group();
-    sw.position.set(sx, 0, sz);
-    for (const dz of [-1.4, 1.4]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.6, 0.15), frameW);
-      leg.position.set(0, 1.3, dz); sw.add(leg);
-    }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 3), frameW);
-    top.position.y = 2.6; sw.add(top);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 2.2), seatMat);
-    seat.position.y = 0.5; seat.castShadow = true; sw.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 2.2), seatMat);
-    back.position.set(0.32, 0.85, 0); sw.add(back);
-    g.add(sw);
-    const bed = new THREE.Mesh(new THREE.RingGeometry(2.4, 5, 32), new THREE.MeshStandardMaterial({ color: '#5b4632' }));
-    bed.rotation.x = -Math.PI / 2; bed.position.set(sx, 0.07, sz);
-    g.add(bed);
-    const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 5), new THREE.MeshStandardMaterial({ color: '#ffffff' }), 90);
-    const col = new THREE.Color();
-    for (let i = 0; i < 90; i++) {
-      const r = 2.6 + Math.random() * 2.2, t = Math.random() * Math.PI * 2;
-      flowers.setMatrixAt(i, m4.makeTranslation(sx + Math.cos(t) * r, 0.3, sz + Math.sin(t) * r));
-      flowers.setColorAt(i, col.set(palette[i % palette.length]));
-    }
-    g.add(flowers);
-    const ringFence = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.05, 4, 40), frameW);
-    ringFence.rotation.x = Math.PI / 2; ringFence.position.set(sx, 0.5, sz);
-    g.add(ringFence);
-    // 흔들의자에도 앉을 수 있다 (등받이가 +x 쪽 → -x 방향을 바라봄)
-    const p = local2world(center, ang, sx - 0.05, sz);
-    benches.push({ x: p.x, z: p.z, ry: worldYaw(ang, -1, 0), seatY: 0.56, swing: true });
-  }
-
   // 광장 벤치: 선큰 입구 양옆, 광장을 바라보게
   for (const sz of [-30, 30]) for (const sx of [fx - 2, fx - 30]) {
     const p = local2world(center, ang, sx, sz);
@@ -498,41 +674,137 @@ function worldYaw(ang, dx, dz) {
   return Math.atan2(dx * cs - dz * sn, dx * sn + dz * cs);
 }
 
-// 서문 → 도서관 보행축의 네모난 잔디밭 (두 줄) + 사이사이 벤치
-function buildAxisLawns(scene, blockers, benches, month) {
+// 서문 → 도서관 보행축: 가운데 한 줄로 놓인 네모난 잔디밭 + 양옆 벤치.
+// 도서관에서 두 번째 자리는 잔디밭 대신 흔들의자 꽃밭 정원(흰 울타리).
+function buildAxisLawns(scene, blockers, benches, colliders, month) {
   const a = toW(AXIS.x1, AXIS.y1), b = toW(AXIS.x2, AXIS.y2);
   const len = Math.hypot(b.x - a.x, b.z - a.z);
   const ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
   const nx = -uz, nz = ux;
   const ang = (Math.atan2(uz, ux) * 180) / Math.PI;
-  const SIZE = 11, OFF = 15, STEP = 26;
+  const SIZE = 16, STEP = 46;
   const lawnMat = new THREE.MeshStandardMaterial({ color: shade(seasonGrass(month), 0.05), roughness: 1 });
   const curbMat = new THREE.MeshStandardMaterial({ color: '#e3ded3', roughness: 0.8 });
   const lawnGeo = new THREE.PlaneGeometry(SIZE, SIZE); lawnGeo.rotateX(-Math.PI / 2);
-  const curbGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(SIZE, 0.01, SIZE));
-  let i = 0;
-  for (let t = 22; t < len - 16; t += STEP, i++) {
-    for (const s of [-1, 1]) {
-      const x = a.x + ux * t + nx * OFF * s, z = a.z + uz * t + nz * OFF * s;
+  const trees = [];
+  let k = 0;
+  for (let t = len - 44; t >= 24; t -= STEP, k++) {
+    const cx = a.x + ux * t, cz = a.z + uz * t;
+    if (k === 1) {
+      buildSwingGarden(scene, { x: cx, z: cz }, ang, benches, colliders, blockers);
+    } else {
       const g = new THREE.Group();
-      g.position.set(x, 0, z);
+      g.position.set(cx, 0, cz);
       g.rotation.y = -rad(ang);
       const lawn = new THREE.Mesh(lawnGeo, lawnMat);
       lawn.position.y = 0.1; lawn.receiveShadow = true;
-      const curb = new THREE.LineSegments(curbGeo, new THREE.LineBasicMaterial({ color: '#f0ece3' }));
-      curb.position.y = 0.11;
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(SIZE + 0.5, 0.12, SIZE + 0.5), curbMat);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(SIZE + 0.6, 0.12, SIZE + 0.6), curbMat);
       edge.position.y = 0.03;
-      g.add(edge, lawn, curb);
+      g.add(edge, lawn);
       scene.add(g);
-      // 잔디밭 안쪽 가장자리에 벤치(축 중앙을 바라봄) - 하나 걸러 하나
-      if (i % 2 === 0) {
-        const bo = OFF - SIZE / 2 - 1.1;
-        benches.push({ x: a.x + ux * t + nx * bo * s, z: a.z + uz * t + nz * bo * s, ry: Math.atan2(-nx * s, -nz * s) });
+      // 잔디밭 양옆 벤치 (잔디밭을 바라봄)
+      for (const s of [-1, 1]) {
+        const bo = SIZE / 2 + 1.6;
+        benches.push({ x: cx + nx * bo * s, z: cz + nz * bo * s, ry: Math.atan2(-nx * s, -nz * s) });
       }
     }
   }
-  blockers.push({ axisLawns: true, a, ux, uz, nx, nz, len, OFF, SIZE });
+  // 보행축 양쪽 가로수 열
+  for (let t = 14; t < len - 10; t += 11) for (const s of [-1, 1]) trees.push([a.x + ux * t + nx * 22 * s, a.z + uz * t + nz * 22 * s, 1]);
+  blockers.push({ axisLawns: true, trees });
+}
+
+// 언기도 앞 흔들의자 정원: 흰 울타리, 줄무늬 꽃밭, 가운데 길 끝의 나무 그네 정자
+function buildSwingGarden(scene, c, ang, benches, colliders, blockers) {
+  const L = 30, W = 22; // 축 방향 길이, 폭
+  const g = new THREE.Group();
+  g.position.set(c.x, 0, c.z);
+  g.rotation.y = -rad(ang);
+  scene.add(g);
+  blockers.push(makeOBB(c.x, c.z, L / 2 + 1, W / 2 + 1, ang));
+
+  flat(g, L, W, '#cbbd9c', 0.06);                     // 자갈 바닥
+  flat(g, L, 3, '#ddd3bb', 0.065);                    // 가운데 길
+  // 줄무늬 꽃밭 (길 양쪽, 길과 나란한 색 띠)
+  const bands = ['#e0414f', '#e86fb0', '#9b6fd6', '#f08a2c', '#f5c93a'];
+  const soil = new THREE.MeshStandardMaterial({ color: '#5b4632', roughness: 1 });
+  const per = [];
+  for (const s of [-1, 1]) {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(L - 3, 0.25, 7.6), soil);
+    bed.position.set(0, 0.12, s * 6.1);
+    g.add(bed);
+    for (let x = -L / 2 + 2; x <= L / 2 - 2; x += 0.55) for (let z = 2.6; z <= 9.6; z += 0.55) {
+      const band = Math.floor(((z - 2.4) / 7.4) * bands.length);
+      per.push([x + (Math.random() - 0.5) * 0.2, s * z, bands[Math.min(bands.length - 1, band)]]);
+    }
+    const p = local2world(c, ang, 0, s * 6.1);
+    colliders.push(makeOBB(p.x, p.z, (L - 3) / 2, 3.8, ang));
+  }
+  const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), per.length);
+  const m4 = new THREE.Matrix4(), col = new THREE.Color();
+  per.forEach(([x, z, cc], i) => {
+    flowers.setMatrixAt(i, m4.makeTranslation(x, 0.38 + Math.random() * 0.08, z));
+    flowers.setColorAt(i, col.set(cc));
+  });
+  g.add(flowers);
+
+  // 흰 울타리 (양 끝 가운데는 출입구)
+  const white = new THREE.MeshStandardMaterial({ color: '#f6f4ef', roughness: 0.6 });
+  const pickets = [];
+  const edge = (x1, z1, x2, z2) => {
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 0.35));
+    for (let i = 0; i <= n; i++) pickets.push([x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n]);
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    for (const y of [0.35, 0.75]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.05), white);
+      r.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+      r.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+      g.add(r);
+    }
+    const p = local2world(c, ang, (x1 + x2) / 2, (z1 + z2) / 2);
+    const along = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+    colliders.push(makeOBB(p.x, p.z, along ? len / 2 : 0.1, along ? 0.1 : len / 2, ang));
+  };
+  edge(-L / 2, -W / 2, L / 2, -W / 2);
+  edge(-L / 2, W / 2, L / 2, W / 2);
+  for (const x of [-L / 2, L / 2]) { edge(x, -W / 2, x, -1.6); edge(x, 1.6, x, W / 2); }
+  const pk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.95, 0.04), white, pickets.length);
+  pickets.forEach(([x, z], i) => pk.setMatrixAt(i, m4.makeTranslation(x, 0.47, z)));
+  g.add(pk);
+
+  // 나무 그네 정자 (가운데 길 위, 도서관 쪽을 바라봄)
+  const wood = new THREE.MeshStandardMaterial({ color: '#7a4a2a', roughness: 0.8 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#5e3a22', roughness: 0.8 });
+  const PX = 1.3, PZ = 1.5;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 0.18), wood);
+    post.position.set(sx * PX, 1.3, sz * PZ); post.castShadow = true;
+    g.add(post);
+    const p = local2world(c, ang, sx * PX, sz * PZ);
+    colliders.push(makeOBB(p.x, p.z, 0.12, 0.12, ang));
+  }
+  for (const sx of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, PZ * 2 + 0.4), wood);
+    beam.position.set(sx * PX, 2.62, 0); g.add(beam);
+  }
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, PZ * 2 + 0.4), wood);
+  cross.position.set(0, 2.62, 0); g.add(cross);
+  for (const s of [-1, 1]) { // 박공 지붕
+    const r = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, PZ * 2 + 0.9), roofMat);
+    r.position.set(s * 0.78, 3.0, 0); r.rotation.z = s * -0.45; r.castShadow = true;
+    g.add(r);
+  }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 1.7), wood);
+  seat.position.set(0, 0.5, 0); seat.castShadow = true;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 1.7), wood);
+  back.position.set(-0.27, 0.8, 0);
+  g.add(seat, back);
+  const chainMat = new THREE.MeshStandardMaterial({ color: '#9a9a9a', metalness: 0.6, roughness: 0.4 });
+  for (const sz of [-0.8, 0.8]) {
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.1, 4), chainMat);
+    ch.position.set(0, 1.58, sz); g.add(ch);
+  }
+  benches.push({ ...local2world(c, ang, 0.03, 0), ry: worldYaw(ang, 1, 0), seatY: 0.54, swing: true });
 }
 
 // 다른 길가 벤치
@@ -645,15 +917,9 @@ function buildTrees(scene, blockers, month, colliders, benches) {
   const boxes = blockers.filter((o) => !o.axisLawns);
   const nearBench = (x, z) => benches.some((b) => Math.abs(b.x - x) < 3 && Math.abs(b.z - z) < 3);
   const free = (x, z) => !boxes.some((o) => insideOBB(o, x, z, 2)) && !onPath(x, z, 1.5) && !nearBench(x, z);
-  // 보행축 잔디밭 한가운데 나무 (하나 걸러)
+  // 보행축 양쪽 가로수 열
   const ax = blockers.find((o) => o.axisLawns);
-  if (ax) {
-    let i = 0;
-    for (let t = 22; t < ax.len - 16; t += 26, i++) {
-      if (i % 2) continue;
-      for (const s of [-1, 1]) pts.push([ax.a.x + ax.ux * t + ax.nx * ax.OFF * s, ax.a.z + ax.uz * t + ax.nz * ax.OFF * s, 1.1]);
-    }
-  }
+  if (ax) for (const t of ax.trees) if (!boxes.some((o) => insideOBB(o, t[0], t[1], 1))) pts.push(t);
   // 길가 가로수
   for (const p of PATHS) {
     if (p.t === 'road' && Math.random() < 0.3) continue;
