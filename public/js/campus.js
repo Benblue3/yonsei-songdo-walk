@@ -19,7 +19,7 @@ export const BUILDINGS = [
   // 3구역
   { id: '301', name: '자유관B', x: 318, y: 325, w: 85, d: 66, h: 26, style: 'band', color: '#eef0ee', zone: 3 },
   { id: '302', name: '자유관A', x: 396, y: 390, w: 80, d: 62, h: 26, style: 'band', color: '#f1f2ef', zone: 3 },
-  { id: '303', name: '풋살장', x: 322, y: 492, w: 44, d: 28, kind: 'court', color: '#4f8f4a', zone: 3 },
+  { id: '303', name: '풋살장', x: 322, y: 492, w: 28, d: 44, kind: 'court', color: '#4f8f4a', zone: 3 },
   { id: '304', name: '지혜관A', x: 250, y: 440, w: 45, d: 28, h: 10, style: 'vfin', color: '#f2f0ea', zone: 3 },
   { id: '305', name: '송도학사A', x: 160, y: 468, w: 72, d: 22, h: 30, style: 'brick', color: '#a5563b', zone: 3 },
   { id: '306', name: '송도학사B', x: 228, y: 508, w: 70, d: 22, h: 27, style: 'brick', color: '#a5563b', zone: 3 },
@@ -27,10 +27,13 @@ export const BUILDINGS = [
   // 4구역
   { id: '401', name: '진리관A', x: 575, y: 333, w: 70, d: 50, h: 22, style: 'panel', color: '#ecedec', zone: 4 },
   { id: '402', name: '진리관B', x: 666, y: 374, w: 85, d: 52, h: 22, style: 'panel', color: '#e2e3e0', zone: 4 },
-  { id: '405', name: '송도학사D', x: 705, y: 232, w: 118, d: 24, h: 40, style: 'brick', color: '#9d5037', zone: 4 },
-  { id: '406', name: '송도학사E', x: 735, y: 302, w: 92, d: 22, h: 50, style: 'brick', color: '#9d5037', zone: 4 },
-  { id: '407', name: '송도학사F', x: 796, y: 338, w: 52, d: 22, h: 50, style: 'brick', color: '#9d5037', zone: 4 },
-  { id: '408', name: '송도학사G', x: 850, y: 355, w: 18, d: 100, h: 40, a: 4, style: 'brick', color: '#9d5037', zone: 4 },
+  // 송도2학사: 위성지도·안내도 기준으로 가운데 정원을 둘러싼 배치
+  // F(북쪽 긴 동 + 북서쪽 꺾인 날개), E(남쪽 나란한 동), G(동쪽 세로 동), D(북동쪽 연결 동)
+  { id: '405', name: '송도학사D', x: 808, y: 308, w: 50, d: 26, h: 30, style: 'brick', color: '#9d5037', zone: 4 },
+  { id: '406', name: '송도학사E', x: 748, y: 320, w: 132, d: 22, h: 50, style: 'brick', color: '#9d5037', zone: 4 },
+  { id: '407', name: '송도학사F', x: 735, y: 250, w: 150, d: 24, h: 45, style: 'brick', color: '#9d5037', zone: 4 },
+  { id: '407W', name: '', x: 657, y: 238, w: 22, d: 48, h: 45, style: 'brick', color: '#9d5037', zone: 4, wing: true },
+  { id: '408', name: '송도학사G', x: 844, y: 352, w: 22, d: 104, h: 40, a: 13, style: 'brick', color: '#9d5037', zone: 4 },
   { id: '413', name: '지혜관C', x: 868, y: 452, w: 30, d: 20, h: 8, style: 'brick', color: '#8a4a35', zone: 4 },
   { id: '414', name: '야구장', x: 835, y: 705, w: 115, d: 115, kind: 'baseball', zone: 4 },
   { id: '415', name: '축구장', x: 780, y: 445, w: 95, d: 60, kind: 'soccer', zone: 4 },
@@ -92,8 +95,8 @@ export const PATHS = [
   seg(488, 600, 520, 655, 10),          // 채플 → 지혜관B
   seg(520, 655, 488, 738, 10),          // 지혜관B → 실험주택
   seg(432, 700, 488, 738, 10),          // 파워플랜트 → 실험주택
-  seg(666, 374, 735, 302, 14),          // 진리관B → 2학사E
-  seg(735, 302, 705, 232, 12),          // 2학사E → D
+  seg(666, 374, 730, 340, 14),          // 진리관B → 2학사E
+  seg(686, 251, 797, 319, 10),          // 2학사 E·F 사이 안뜰 길
   seg(666, 374, 780, 445, 12),          // 진리관B → 축구장
   seg(780, 445, 868, 452, 10),          // 축구장 → 지혜관C
 ];
@@ -346,6 +349,7 @@ export function buildCampus(scene) {
       colliders.push(makeOBB(c.x, c.z, b.w / 2, b.d / 2, ang));
       labelY = b.h + 5;
     }
+    if (b.wing) continue; // 같은 건물의 날개는 라벨·바로가기 없음
     labels.push({ id: b.id, name: `${b.id} ${b.name}`, pos: new THREE.Vector3(c.x, labelY, c.z), zone: b.zone });
     targets.push({ id: b.id, name: b.name, zone: b.zone, x: c.x, z: c.z, ang, hw: b.w / 2, hd: b.d / 2, flat: !!b.kind });
   }
@@ -391,6 +395,13 @@ export function buildCampus(scene) {
   const fields = BUILDINGS.filter((b) => b.kind).map((b) => { const c = toW(b.x, b.y); return makeOBB(c.x, c.z, b.w / 2 + 1, b.d / 2 + 1, b.a ?? A); });
   buildPathBenches(blockers, colliders.concat(fields), benches);
   buildBenchMeshes(scene, benches, colliders);
+  // 벤치·그네 하나에 두 자리: 좌판 가운데에서 양옆으로 나눈다
+  for (const b of [...benches]) {
+    const half = b.swing ? 0.42 : 0.45;
+    const ox = Math.cos(b.ry) * half, oz = -Math.sin(b.ry) * half;
+    benches.push({ ...b, x: b.x + ox, z: b.z + oz });
+    b.x -= ox; b.z -= oz;
+  }
   const lamps = buildLamps(scene, colliders.concat(fields));
   buildTrees(scene, blockers, month, colliders, benches);
 
@@ -456,13 +467,13 @@ function wallCollider(colliders, c, ang, x1, z1, x2, z2) {
 // 테니스장: 초록 바탕에 파란 코트 3면, 정식 라인, 네트, 파란 방풍막 펜스
 function buildTennis(g, b, c, ang, colliders) {
   flat(g, b.w, b.d, '#3f8a55', 0.05);
-  const n = 3, gap = b.w / n;
+  const n = 2, gap = b.w / n;
   const netMat = new THREE.MeshBasicMaterial({ map: netTexture(6), transparent: true, side: THREE.DoubleSide, depthWrite: false });
   netMat.map.repeat.set(12, 1);
   const postMat = new THREE.MeshStandardMaterial({ color: '#2b5e3b', metalness: 0.4 });
   for (let i = 0; i < n; i++) {
     const cx = -b.w / 2 + gap * (i + 0.5);
-    const cg = new THREE.Group(); cg.position.x = cx; g.add(cg);
+    const cg = new THREE.Group(); cg.position.x = cx; cg.rotation.y = Math.PI / 2; g.add(cg); // 코트 긴 쪽이 로컬 x
     flat(cg, 16.5, 34, '#3d6fb6', 0.06);
     const DW = 10.97 / 2, SW = 8.23 / 2, BL = 23.77 / 2, SL = 6.4;
     courtRect(cg, -DW, -BL, DW, BL, 0.08);
@@ -480,7 +491,7 @@ function buildTennis(g, b, c, ang, colliders) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.07, 8), postMat);
       post.position.set(s * 6.4, 0.53, 0); post.castShadow = true; cg.add(post);
     }
-    wallCollider(colliders, c, ang, cx - 6.4, 0, cx + 6.4, 0);
+    wallCollider(colliders, c, ang, cx, -6.4, cx, 6.4);
   }
   windscreen(g, b.w, b.d, c, ang, colliders, '#2a62c9');
 }
@@ -508,12 +519,13 @@ function windscreen(g, w, d, c, ang, colliders, color) {
 // 풋살장: 인조잔디 + 라인 + 골대, 높은 철장 케이지
 function buildFutsal(g, b, c, ang, colliders) {
   flat(g, b.w, b.d, '#3e8c46', 0.05);
+  const pg = new THREE.Group(); pg.rotation.y = Math.PI / 2; g.add(pg); // 경기장은 긴 쪽이 로컬 z 방향
   const L = 40 / 2, W = 20 / 2;
-  courtRect(g, -L, -W, L, W, 0.1);
-  courtLine(g, 0, -W, 0, W, 0.1);
-  courtArc(g, 0, 0, 3, 0, Math.PI * 2, 0.1);
+  courtRect(pg, -L, -W, L, W, 0.1);
+  courtLine(pg, 0, -W, 0, W, 0.1);
+  courtArc(pg, 0, 0, 3, 0, Math.PI * 2, 0.1);
   for (const s of [-1, 1]) {
-    courtArc(g, s * L, 0, 6, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI, 0.1);
+    courtArc(pg, s * L, 0, 6, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI, 0.1);
     const goal = new THREE.Group();
     goal.position.set(s * (L + 0.5), 0, 0);
     const white = new THREE.MeshStandardMaterial({ color: '#ffffff' });
@@ -522,7 +534,7 @@ function buildFutsal(g, b, c, ang, colliders) {
     const netM = new THREE.MeshBasicMaterial({ map: netTexture(8, 'rgba(240,240,240,0.9)'), transparent: true, side: THREE.DoubleSide, depthWrite: false });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), netM); back.position.set(s * 0.5, 1, 0); back.rotation.y = Math.PI / 2;
     goal.add(back);
-    g.add(goal);
+    pg.add(goal);
   }
   // 철장 케이지: 기둥 + 철망 벽 (높이 5m), 출입문 하나
   const H = 5;

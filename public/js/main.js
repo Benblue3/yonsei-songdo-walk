@@ -238,10 +238,12 @@ function computeActions() {
     if (near.length) {
       if (near[0].bed) {
         // 침대가 여러 개 가까우면 각각 고를 수 있게
-        const beds = near.filter((s) => s.bed).slice(0, 2);
+        const beds = near.filter((s) => s.bed).slice(0, 3);
+        const keysFor = [['KeyE', 'E', 'KeyR', 'R'], ['Digit1', '1', 'Digit2', '2'], ['Digit3', '3', 'Digit4', '4']];
         beds.forEach((s, i) => {
-          acts.push({ key: i === 0 ? 'KeyE' : 'Digit1', hint: i === 0 ? 'E' : '1', label: `앉기 · ${s.bed}`, fn: () => sitOn(s) });
-          acts.push({ key: i === 0 ? 'KeyR' : 'Digit2', hint: i === 0 ? 'R' : '2', label: `눕기 · ${s.bed}`, fn: () => lieOn(s) });
+          const [sk, sh, lk, lh] = keysFor[i];
+          acts.push({ key: sk, hint: sh, label: `앉기 · ${s.bed}`, fn: () => sitOn(s) });
+          acts.push({ key: lk, hint: lh, label: `눕기 · ${s.bed}`, fn: () => lieOn(s) });
         });
       } else acts.push({ key: 'KeyE', hint: 'E', label: '앉기', fn: () => sitOn(near[0]) });
     }

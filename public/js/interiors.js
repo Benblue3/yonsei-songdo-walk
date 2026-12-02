@@ -225,14 +225,14 @@ function buildChickenStairs(scene) {
 
 // ---------- 2. 강의실 (자유관A) ----------
 const LECTURE_LINES = [
-  '자, 오늘은 한국의 전통 건축에 대해 이야기해 볼게요.',
-  '한옥 지붕의 처마 곡선, 다들 본 적 있죠?',
-  '처마는 여름엔 햇빛을 막고, 겨울엔 햇빛을 들여요.',
-  '온돌은 바닥 전체를 데우는 아주 똑똑한 난방이에요.',
+  '자, 오늘은 1계 선형 미분방정식을 풀어볼게요.',
+  'y′ + P(x)y = Q(x) 꼴, 다들 기억나죠?',
+  '양변에 적분인자 e^∫P(x)dx 를 곱하면 됩니다.',
+  '그러면 좌변이 (μy)′ 로 깔끔하게 묶여요.',
   '이 부분은 시험에 나옵니다. 별표 쳐 두세요.',
   '뒤에 앉은 학생들, 잘 들리나요?',
   '질문 있는 사람? …없으면 넘어갈게요.',
-  '다음 주까지 감상문 한 장 써 오세요.',
+  '다음 주까지 연습문제 1.5절 풀어 오세요.',
 ];
 function buildLectureRoom(scene) {
   const W = 14, D = 16, H = 3.3;
@@ -245,19 +245,29 @@ function buildLectureRoom(scene) {
   // 앞면: 스크린(슬라이드), 화이트보드, 교탁, 스피커
   const slide = canvasTex(640, 360, (c, w, h) => {
     c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#2f6b3a'; c.fillRect(0, h - 120, w, 120);
-    c.fillStyle = '#5b3a24'; // 한옥 지붕 실루엣
-    c.beginPath(); c.moveTo(110, 250); c.quadraticCurveTo(320, 170, 530, 250); c.lineTo(500, 262); c.quadraticCurveTo(320, 200, 140, 262); c.fill();
-    c.fillStyle = '#e8dcc4'; c.fillRect(170, 262, 300, 70);
-    c.fillStyle = '#7a4b2a'; for (let x = 190; x < 460; x += 55) c.fillRect(x, 262, 10, 70);
-    c.fillStyle = '#7a1f1f'; c.font = 'bold 54px "Malgun Gothic",sans-serif'; c.textAlign = 'center';
-    c.fillText('한국의 전통 건축', w / 2, 80);
-    c.fillStyle = '#333'; c.font = '26px "Malgun Gothic",sans-serif';
-    c.fillText('처마 · 온돌 · 마루', w / 2, 125);
-  });
-  wallPlane(g, 4.2, 2.4, -0.8, 1.95, -D / 2 + 0.03, 0, new THREE.MeshBasicMaterial({ map: slide }));
+    c.fillStyle = '#1f3a6e'; c.fillRect(0, 0, w, 64);
+    c.fillStyle = '#fff'; c.font = 'bold 40px "Malgun Gothic",sans-serif'; c.fillText('공학수학1', 24, 46);
+    c.font = '20px "Malgun Gothic",sans-serif'; c.textAlign = 'right'; c.fillText('Ch.1  1계 상미분방정식', w - 20, 42);
+    c.textAlign = 'left'; c.fillStyle = '#222';
+    c.font = 'bold 28px "Malgun Gothic",sans-serif'; c.fillText('1.5  1계 선형 미분방정식', 30, 115);
+    c.font = 'italic 34px "Times New Roman",serif';
+    c.fillText("y′ + P(x) y = Q(x)", 60, 175);
+    c.fillText('μ(x) = e', 60, 240); c.font = 'italic 20px "Times New Roman",serif'; c.fillText('∫P(x)dx', 186, 222);
+    c.font = 'italic 34px "Times New Roman",serif';
+    c.fillText('y = (1/μ) [ ∫ μ Q dx + C ]', 60, 305);
+    c.fillStyle = '#b03030'; c.font = 'bold 22px "Malgun Gothic",sans-serif'; c.fillText('★ 시험 범위', 470, 175);
+  });  wallPlane(g, 4.2, 2.4, -0.8, 1.95, -D / 2 + 0.03, 0, new THREE.MeshBasicMaterial({ map: slide }));
   box(g, 4.4, 0.08, 0.08, -0.8, 3.2, -D / 2 + 0.06, std('#dddddd'), false);
   box(g, 3.4, 1.3, 0.03, 3.6, 1.55, -D / 2 + 0.03, std('#fbfbfb', { roughness: 0.2 }), false);
+  const board = canvasTex(512, 196, (c, w, h) => {
+    c.fillStyle = '#fbfbfb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#1f4fa8'; c.fillStyle = '#1f4fa8'; c.font = 'italic 26px \x22Comic Sans MS\x22,cursive';
+    c.fillText('ex) y′ + 2y = e^{-x}', 20, 44);
+    c.fillText('μ = e^{2x}', 40, 90);
+    c.fillText('(e^{2x} y)′ = e^{x}', 40, 136);
+    c.fillStyle = '#c0392b'; c.fillText('y = e^{-x} + Ce^{-2x}', 40, 180);
+  });
+  wallPlane(g, 3.3, 1.22, 3.6, 1.55, -D / 2 + 0.05, 0, new THREE.MeshBasicMaterial({ map: board }));
   box(g, 3.5, 0.06, 0.1, 3.6, 0.88, -D / 2 + 0.06, std('#9a9ea3'), false);
   const emblem = canvasTex(256, 320, (c, w, h) => {
     c.fillStyle = '#d6d8da'; c.fillRect(0, 0, w, h);
@@ -291,7 +301,7 @@ function buildLectureRoom(scene) {
   const laptopMat = std('#b9bcc0', { metalness: 0.4 });
   spots.forEach((s, i) => {
     if (r() < 0.32) { addSeat(room, s.x, s.z, Math.PI, 0.47); return; }
-    const av = makeAvatar(colors[Math.floor(r() * colors.length)]);
+    const av = makeAvatar(colors[Math.floor(r() * colors.length)], { jacket: true }); // 학생들은 과잠 차림
     av.group.position.set(room.wx(s.x), 0.47 - 0.45, room.wz(s.z));
     av.group.rotation.y = Math.PI;
     av.backpack.visible = false;
@@ -367,26 +377,32 @@ function buildSeminarRoom(scene) {
 }
 
 // ---------- 4. 기숙사 3인실 (송도2학사) ----------
-// 사진: 왼쪽 2층 침대, 오른쪽 수납장 위 침대(로프트), 끝에 현관문.
-// 실제 가구 배치 자료를 찾지 못해 창가에 책상 3개, 현관 쪽에 옷장을 두는 일반적인 3인실 배치로 구성.
+// 사진 기준: 오른쪽 벽 = 2층 침대 + 흰 3칸 옷장 + 책상 1개, 왼쪽 벽 = 수납장 위 1인 침대 + 책상 2개(큰 칸막이 선반),
+// 현관 맞은편 벽 가운데에 창문. 책상에는 크림색 플라스틱 의자.
 function buildDormRoom(scene) {
   const W = 4.6, D = 7.6, H = 2.6;
   const room = makeRoom(scene, 3, W, D, H, {
     id: 'R4', name: '기숙사 3인실', where: '송도2학사', exitTo: '406', camMax: 3.2,
-    floorMat: std('#c8924f', { map: plankTex('#c8924f', 'rgba(80,45,15,0.25)', 10, true), roughness: 0.6 }),
-    wall: '#e7ddcf', ceil: '#f7f6f2',
+    floorMat: std('#c9a272', { map: plankTex('#c9a272', 'rgba(90,60,25,0.2)', 6, true), roughness: 0.6 }),
+    wall: '#d9d6d0', ceil: '#f7f6f2',
   });
   const g = room.g;
   const hD = D / 2, hW = W / 2;
-  // 현관: 타일, 민트색 문, 신발
+  const wood = std('#e3cfae', { roughness: 0.6 });         // 밝은 원목 무늬
+  const white = std('#f3f1ec', { roughness: 0.5 });
+  const top = std('#f7f6f2', { roughness: 0.4 });           // 흰 책상 상판
+  const silver = std('#c3c7cc', { metalness: 0.7, roughness: 0.3 });
+
+  // 현관: 타일, 민트색 문, 신발, 왼쪽 화장실 문
   const tile = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), std('#dcd7cb'));
   tile.rotation.x = -Math.PI / 2; tile.position.set(0, 0.005, -hD + 0.45); g.add(tile);
-  box(g, 1.0, 2.1, 0.05, 0, 1.05, -hD + 0.03, std('#a8dcd4', { roughness: 0.3 }), false);
+  wallPlane(g, 1.0, 2.1, 0, 1.05, -hD + 0.02, 0, std('#a8dcd4', { roughness: 0.3 })); // 안쪽에서만 보이는 문 (카메라를 가리지 않게)
   box(g, 0.04, 0.04, 0.16, 0.35, 1.0, -hD + 0.1, std('#888c90', { metalness: 0.7 }), false);
   for (const x of [-0.18, 0.02]) box(g, 0.1, 0.06, 0.26, x, 0.03, -hD + 0.6, std('#d9cdb6'), false);
+  box(g, 0.05, 2.1, 0.85, -hW + 0.03, 1.05, -hD + 0.75, std('#d8c3a1'), false);
+  box(g, 0.06, 2.2, 0.06, -hW + 0.04, 1.1, -hD + 0.3, wood, false);
 
-  const wood = std('#d9c09a', { roughness: 0.6 }), white = std('#f3f1ec', { roughness: 0.5 });
-  const silver = std('#c3c7cc', { metalness: 0.7, roughness: 0.3 });
+  // 매트리스 (육각 누빔 무늬)
   const mattressTex = canvasTex(128, 128, (c, w, h) => {
     c.fillStyle = '#f7f7f5'; c.fillRect(0, 0, w, h);
     c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 2;
@@ -397,94 +413,111 @@ function buildDormRoom(scene) {
     }
   });
   const mattress = std('#ffffff', { map: mattressTex });
-  const BZ0 = -2.85, BZ1 = -0.85, BZC = (BZ0 + BZ1) / 2, BL = BZ1 - BZ0;
-  const bedAt = (x, top) => {
-    box(g, 1.0, 0.05, BL, x, top - 0.2, BZC, wood);
-    box(g, 0.95, 0.16, BL - 0.05, x, top - 0.08, BZC, mattress);
+  const BZ0 = -1.3, BZ1 = 0.7, BZC = (BZ0 + BZ1) / 2, BL = BZ1 - BZ0;
+  const bedAt = (x, y) => {
+    box(g, 1.0, 0.18, BL, x, y - 0.2, BZC, wood);                 // 원목 프레임
+    box(g, 0.95, 0.16, BL - 0.05, x, y - 0.08, BZC, mattress);
   };
   const ladder = (x, yTop, z) => {
-    for (const dz of [-0.2, 0.2]) box(g, 0.035, yTop, 0.035, x, yTop / 2, z + dz, silver, false);
+    for (const dz of [-0.2, 0.2]) box(g, 0.035, yTop + 0.4, 0.035, x, (yTop + 0.4) / 2, z + dz, silver, false);
     for (let y = 0.3; y < yTop; y += 0.3) box(g, 0.03, 0.03, 0.4, x, y, z, silver, false);
   };
-  const rails = (x, top, side) => { // 침대 위 난간 (사다리 자리는 비움)
-    box(g, 0.035, 0.035, BL - 0.5, x + side * 0.48, top + 0.35, BZC - 0.25, silver, false);
-    for (const z of [BZ0 + 0.05, BZ1 - 0.55]) box(g, 0.035, 0.38, 0.035, x + side * 0.48, top + 0.17, z, silver, false);
+  const rails = (x, y, side) => { // 위 침대 난간 (사다리 쪽은 비움)
+    box(g, 0.035, 0.035, BL - 0.6, x + side * 0.48, y + 0.35, BZC + 0.3, silver, false);
+    for (const z of [BZ0 + 0.6, BZ1 - 0.05]) box(g, 0.035, 0.38, 0.035, x + side * 0.48, y + 0.17, z, silver, false);
   };
-  // 왼쪽: 2층 침대
-  const LX = -hW + 0.5;
-  for (const sx of [-1, 1]) for (const z of [BZ0, BZ1]) box(g, 0.05, 1.95, 0.05, LX + sx * 0.48, 0.975, z, silver, false);
-  bedAt(LX, 0.45); bedAt(LX, 1.62);
-  rails(LX, 1.62, 1);
-  ladder(LX + 0.5, 1.62, BZ1 - 0.3);
-  addCol(room, LX, BZC, 0.5, BL / 2);
-  addSeat(room, LX + 0.55, BZC, Math.PI / 2, 0.45, { bed: '아래 침대', lie: { x: LX, z: BZC, y: 0.47, ry: 0 } });
-  addSeat(room, LX + 0.55, BZC - 0.6, Math.PI / 2, 1.62, { bed: '위 침대', lie: { x: LX, z: BZC, y: 1.64, ry: 0 } });
-  // 오른쪽: 수납장 위 로프트 침대 (서랍 + 은색 손잡이)
+
+  // ── 오른쪽 벽: 2층 침대 (사다리는 현관 쪽 끝) ──
   const RX = hW - 0.5;
-  box(g, 1.0, 1.25, BL - 0.6, RX, 0.625, BZC + 0.3, white);
+  box(g, 1.0, 2.0, 0.05, RX, 1.0, BZ1 + 0.02, wood);                  // 옷장 쪽 원목 끝판
+  for (const z of [BZ0]) for (const sx of [-1, 1]) box(g, 0.05, 1.95, 0.05, RX + sx * 0.48, 0.975, z, silver, false);
+  bedAt(RX, 0.45); bedAt(RX, 1.62);
+  rails(RX, 1.62, -1);
+  ladder(RX - 0.5, 1.62, BZ0 + 0.3);
+  addCol(room, RX, BZC, 0.5, BL / 2);
+  addSeat(room, RX - 0.55, BZC + 0.3, -Math.PI / 2, 0.45, { bed: '아래 침대', lie: { x: RX, z: BZC, y: 0.47, ry: Math.PI } });
+  addSeat(room, RX - 0.55, BZC - 0.3, -Math.PI / 2, 1.62, { bed: '위 침대', lie: { x: RX, z: BZC, y: 1.64, ry: Math.PI } });
+
+  // 흰 3칸 옷장 (원목 받침, 작은 사각 손잡이)
+  const WZ0 = BZ1 + 0.05, WZ1 = WZ0 + 1.5;
+  box(g, 0.6, 2.2, 1.5, hW - 0.3, 1.15, (WZ0 + WZ1) / 2, white);
+  box(g, 0.6, 0.1, 1.5, hW - 0.3, 0.05, (WZ0 + WZ1) / 2, wood);
+  for (let k = 0; k < 3; k++) {
+    const z = WZ0 + 0.25 + k * 0.5;
+    if (k) box(g, 0.005, 2.1, 0.006, hW - 0.601, 1.15, WZ0 + k * 0.5, std('#d9d6cf'), false);
+    box(g, 0.02, 0.07, 0.07, hW - 0.61, 1.25, z, std('#d0d0d0'), false);
+  }
+  addCol(room, hW - 0.3, (WZ0 + WZ1) / 2, 0.3, 0.75);
+
+  // 책상 + 칸막이 선반 + 선반 아래 조명 (sideX: 벽 쪽 부호, z0~z1 구간, cols: 위 선반 칸 수)
+  const deskUnit = (side, z0, z1, cols) => {
+    const wx = side * (hW - 0.3), len = z1 - z0, zc = (z0 + z1) / 2;
+    box(g, 0.6, 0.04, len, wx, 0.74, zc, top);
+    for (const z of [z0 + 0.02, z1 - 0.02]) box(g, 0.6, 0.74, 0.03, wx, 0.37, z, wood, false);
+    box(g, 0.03, 0.74, len, side * (hW - 0.02), 0.37, zc, wood, false);
+    box(g, 0.03, 1.3, len, side * (hW - 0.03), 1.42, zc, wood, false);          // 뒤판
+    box(g, 0.32, 0.03, len, side * (hW - 0.17), 1.38, zc, white, false);         // 아래 선반(흰색)
+    const lamp = box(g, 0.04, 0.02, len * 0.6, side * (hW - 0.2), 1.36, zc, glow('#fffbe8'), false);
+    lamp.castShadow = false;
+    for (const y of [1.72, 2.05]) box(g, 0.32, 0.03, len, side * (hW - 0.17), y, zc, wood, false);
+    for (let k = 0; k <= cols; k++) box(g, 0.32, 0.67, 0.03, side * (hW - 0.17), 1.72, z0 + (len * k) / cols, wood, false);
+    addCol(room, wx, zc, 0.3, len / 2);
+  };
+  deskUnit(1, WZ1 + 0.03, WZ1 + 1.08, 2);
+
+  // ── 왼쪽 벽: 수납장 위 1인 침대 (사다리는 현관 쪽 끝) ──
+  const LX = -hW + 0.5;
+  box(g, 1.0, 1.25, BL - 0.55, LX, 0.625, BZC - 0.27, white);
   for (let i = 0; i < 3; i++) {
     const y = 0.25 + i * 0.4;
-    box(g, 0.01, 0.34, BL - 0.7, RX - 0.505, y, BZC + 0.3, std('#f8f7f3'), false);
-    box(g, 0.03, 0.04, 0.14, RX - 0.52, y + 0.1, BZC + 0.3, silver, false);
+    box(g, 0.01, 0.34, BL - 0.65, LX + 0.505, y, BZC - 0.27, std('#f8f7f3'), false);
+    box(g, 0.03, 0.04, 0.14, LX + 0.52, y + 0.1, BZC - 0.27, silver, false);
   }
-  box(g, 1.0, 1.25, 0.58, RX, 0.625, BZ0 + 0.29, white); // 끝쪽 오픈 선반
-  for (const y of [0.42, 0.84]) box(g, 0.96, 0.03, 0.5, RX - 0.02, y, BZ0 + 0.29, std('#e9e6df'), false);
-  bedAt(RX, 1.45);
-  rails(RX, 1.45, -1);
-  ladder(RX - 0.5, 1.45, BZ1 - 0.3);
-  addCol(room, RX, BZC, 0.5, BL / 2);
-  addSeat(room, RX - 0.55, BZC, -Math.PI / 2, 1.45, { bed: '로프트 침대', lie: { x: RX, z: BZC, y: 1.47, ry: 0 } });
-  // 옷장 (왼쪽 2칸, 오른쪽 1칸 + 책장)
-  const wardrobe = (x, z, wdt, side) => {
-    box(g, 0.6, 2.1, wdt, x, 1.05, z, wood);
-    box(g, 0.01, 1.9, 0.005, x - side * 0.301, 1.05, z, std('#b9a47f'), false);
-    for (const dz of [-0.06, 0.06]) box(g, 0.03, 0.25, 0.025, x - side * 0.315, 1.1, z + dz, silver, false);
-    addCol(room, x, z, 0.3, wdt / 2);
-  };
-  wardrobe(-hW + 0.3, -0.45, 0.6, -1); wardrobe(-hW + 0.3, 0.15, 0.6, -1);
-  wardrobe(hW - 0.3, -0.45, 0.6, 1);
-  box(g, 0.35, 1.8, 0.6, hW - 0.175, 0.9, 0.15, wood);
-  for (const y of [0.4, 0.8, 1.2, 1.6]) box(g, 0.33, 0.25, 0.04, hW - 0.17, y + 0.14, 0.15 - 0.2 + (y * 7 % 3) * 0.1, std(['#3b5b92', '#a83f3f', '#d8b24a'][Math.round(y * 5) % 3]), false);
-  addCol(room, hW - 0.175, 0.15, 0.18, 0.3);
-  // 책상 3개 + 위쪽 선반 + 스탠드, 바퀴 의자
-  const deskMat = std('#d9c09a', { roughness: 0.5 }), legMat = std('#a7abb0', { metalness: 0.5 });
-  const lamp = (x, z) => {
-    box(g, 0.12, 0.02, 0.12, x, 0.77, z, std('#2c2e31'), false);
-    box(g, 0.02, 0.4, 0.02, x, 0.97, z, std('#2c2e31'), false);
-    const head = box(g, 0.16, 0.05, 0.08, x, 1.17, z + 0.05, std('#2c2e31'), false);
-    head.material = std('#2c2e31', { emissive: '#ffe7b0', emissiveIntensity: 0.15 });
-  };
-  const desks = [
-    { x: 0, z: hD - 0.32, w: 1.2, d: 0.6, chair: { x: 0, z: hD - 0.95, ry: 0 }, shelf: 'back' },
-    { x: -hW + 0.32, z: 1.65, w: 0.6, d: 1.2, chair: { x: -hW + 0.95, z: 1.65, ry: -Math.PI / 2 }, shelf: 'left' },
-    { x: hW - 0.32, z: 1.65, w: 0.6, d: 1.2, chair: { x: hW - 0.95, z: 1.65, ry: Math.PI / 2 }, shelf: 'right' },
+  box(g, 1.0, 1.25, 0.53, LX, 0.625, BZ1 - 0.27, wood);                       // 끝쪽 원목 수납
+  box(g, 1.0, 1.9, 0.05, LX, 0.95, BZ1 + 0.02, wood);                          // 책상 쪽 원목 끝판
+  bedAt(LX, 1.45);
+  rails(LX, 1.45, 1);
+  ladder(LX + 0.5, 1.45, BZ0 + 0.3);
+  addCol(room, LX, BZC, 0.5, BL / 2);
+  addSeat(room, LX + 0.55, BZC, Math.PI / 2, 1.45, { bed: '1인 침대', lie: { x: LX, z: BZC, y: 1.47, ry: Math.PI } });
+
+  // 책상 2개 나란히 + 4칸 선반
+  deskUnit(-1, BZ1 + 0.05, BZ1 + 2.45, 4);
+  box(g, 0.6, 0.74, 0.03, -hW + 0.3, 0.37, BZ1 + 1.25, wood, false);          // 가운데 칸막이
+
+  // 크림색 플라스틱 의자 3개 (책상을 바라봄)
+  const shell = std('#e8e3d3', { roughness: 0.45 }), seatPad = std('#2d3036'), legM = std('#b5b9be', { metalness: 0.6 });
+  const chairs = [
+    { x: hW - 1.05, z: WZ1 + 0.55, ry: Math.PI / 2 },
+    { x: -hW + 1.05, z: BZ1 + 0.65, ry: -Math.PI / 2 },
+    { x: -hW + 1.05, z: BZ1 + 1.85, ry: -Math.PI / 2 },
   ];
-  const chairMat = std('#3d5468', { roughness: 0.7 });
-  for (const dk of desks) {
-    desk(g, room, dk.x, dk.z, dk.w, dk.d, deskMat, legMat);
-    // 책상 위 선반(책 몇 권)
-    const sw = dk.shelf === 'back' ? dk.w : dk.d;
-    const sh = box(g, dk.shelf === 'back' ? dk.w : 0.28, 0.03, dk.shelf === 'back' ? 0.28 : dk.d, dk.x + (dk.shelf === 'left' ? -0.16 : dk.shelf === 'right' ? 0.16 : 0), 1.35, dk.z + (dk.shelf === 'back' ? 0.16 : 0), deskMat, false);
-    for (let i = 0; i < 4; i++) {
-      const off = -sw / 2 + 0.1 + i * 0.07;
-      box(g, dk.shelf === 'back' ? 0.05 : 0.2, 0.24, dk.shelf === 'back' ? 0.2 : 0.05,
-        sh.position.x + (dk.shelf === 'back' ? off : 0), 1.48, sh.position.z + (dk.shelf === 'back' ? 0 : off),
-        std(['#3b5b92', '#c9a04a', '#7a3b3b', '#3f7a4a'][i]), false);
-    }
-    lamp(dk.x + (dk.shelf === 'back' ? 0.4 : 0), dk.z + (dk.shelf === 'back' ? 0.1 : -0.4));
-    // 사무용 의자
-    const c = dk.chair, cg = new THREE.Group();
+  for (const c of chairs) {
+    const cg = new THREE.Group();
     cg.position.set(c.x, 0, c.z); cg.rotation.y = c.ry; g.add(cg);
-    box(cg, 0.46, 0.07, 0.44, 0, 0.47, 0, chairMat);
-    box(cg, 0.44, 0.5, 0.05, 0, 0.78, -0.22, chairMat);
-    box(cg, 0.04, 0.4, 0.04, 0, 0.25, 0, legMat, false);
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; box(cg, 0.3, 0.03, 0.03, Math.cos(a) * 0.15, 0.05, Math.sin(a) * 0.15, legMat, false).rotation.y = -a; }
-    addSeat(room, c.x, c.z, c.ry, 0.5);
+    box(cg, 0.46, 0.05, 0.44, 0, 0.46, 0, seatPad);
+    const back = box(cg, 0.46, 0.42, 0.04, 0, 0.75, -0.23, shell);
+    back.rotation.x = -0.12;
+    for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) box(cg, 0.025, 0.45, 0.025, lx, 0.225, lz, legM, false);
+    addSeat(room, c.x, c.z, c.ry, 0.48);
   }
-  // 창문(블라인드), 천장 원형등
-  wallPlane(g, 2.6, 1.3, 0, 1.75, hD - 0.02, Math.PI, new THREE.MeshBasicMaterial({ map: blindsTex() }));
-  const cl = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), glow('#fffaf0'));
-  cl.rotation.x = Math.PI / 2; cl.position.set(0, H - 0.01, -0.5); g.add(cl);
+
+  // 현관 맞은편 벽 가운데 창문 (짙은 회색 3분할 창틀) + 롤블라인드 상자, 천장 에어컨·원형등
+  const winTex = canvasTex(256, 200, (c, w, h) => {
+    const grd = c.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, '#9fc3e0'); grd.addColorStop(1, '#d8e7f2');
+    c.fillStyle = grd; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#7a8a96'; c.fillRect(0, h * 0.72, w, h * 0.28);          // 건너편 건물
+    c.fillStyle = '#4a4f55';
+    c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); c.fillRect(0, 0, 8, h); c.fillRect(w - 8, 0, 8, h);
+    c.fillRect(w / 3 - 4, 0, 8, h); c.fillRect((2 * w) / 3 - 4, 0, 8, h);
+  });
+  wallPlane(g, 1.9, 1.5, 0, 1.6, hD - 0.02, Math.PI, new THREE.MeshBasicMaterial({ map: winTex }));
+  box(g, 2.0, 0.12, 0.12, 0, 2.43, hD - 0.08, std('#eeeeec'), false);
+  box(g, 0.9, 0.06, 0.6, 0, H - 0.03, hD - 1.1, std('#eaeaea'), false);
+  const cl = new THREE.Mesh(new THREE.CircleGeometry(0.25, 24), glow('#fffaf0'));
+  cl.rotation.x = Math.PI / 2; cl.position.set(0, H - 0.01, -0.4); g.add(cl);
+
   room.spawn = { x: room.wx(0), z: room.wz(-2.3), yaw: Math.PI };
   return room;
 }

@@ -20,8 +20,48 @@ function mesh(geo, mat, x, y, z) {
   return m;
 }
 
-export function makeAvatar(color) {
-  const cloth = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.85 });
+// 과잠(학과 점퍼): 남색 몸판, 검은 가죽 소매, 흰 줄무늬, 등에 YONSEI 글씨와 독수리
+let jacketMats = null;
+function jacketMaterials() {
+  if (jacketMats) return jacketMats;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1d2a4d'; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#f4f2ec';
+  g.fillRect(0, 236, 512, 6); g.fillRect(0, 246, 512, 4); // 밑단 줄무늬
+  g.fillRect(0, 0, 512, 8);                             // 목 줄무늬
+  // 등판(u=0.5 = 캔버스 가운데)에 아치형 YONSEI
+  g.font = 'bold 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 4; g.strokeStyle = '#0d1426';
+  'YONSEI'.split('').forEach((ch, i) => {
+    const t = (i - 2.5) * 0.17;
+    g.save(); g.translate(256 + Math.sin(t) * 150, 150 - Math.cos(t) * 100); g.rotate(t);
+    g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0); g.restore();
+  });
+  // 독수리 (단순화한 실루엣)
+  g.beginPath(); g.ellipse(256, 140, 10, 26, 0, 0, Math.PI * 2); g.fill();
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(256 + s * 6, 128);
+    g.lineTo(256 + s * 60, 96); g.lineTo(256 + s * 52, 116); g.lineTo(256 + s * 66, 118);
+    g.lineTo(256 + s * 46, 134); g.lineTo(256 + s * 56, 142); g.lineTo(256 + s * 10, 150); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.arc(256, 110, 8, 0, Math.PI * 2); g.fill();
+  g.font = 'bold 13px Georgia, serif'; g.fillText('ENGINEERING', 256, 196);
+  // 왼쪽 가슴 Y 패치
+  g.font = 'bold 26px Georgia, serif'; g.fillText('Y', 470, 100);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  jacketMats = {
+    body: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.45, metalness: 0.1 }),
+    trim: new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.8 }),
+  };
+  return jacketMats;
+}
+
+export function makeAvatar(color, opts = {}) {
+  const jm = opts.jacket ? jacketMaterials() : null;
+  const cloth = jm ? jm.body : new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.85 });
+  const sleeve = jm ? jm.sleeve : cloth;
   const group = new THREE.Group();
   const pose = new THREE.Group();
   const body = new THREE.Group();
@@ -48,8 +88,14 @@ export function makeAvatar(color) {
     parent.add(pivot);
     return pivot;
   };
-  const armL = limb(-0.31, 1.4, 0.6, 0.065, cloth, body);
-  const armR = limb(0.31, 1.4, 0.6, 0.065, cloth, body);
+  const armL = limb(-0.31, 1.4, 0.6, 0.065, sleeve, body);
+  const armR = limb(0.31, 1.4, 0.6, 0.065, sleeve, body);
+  if (jm) { // 흰 소맷단·깃
+    for (const a of [armL, armR]) a.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), jm.trim, 0, -0.57, 0));
+    const collar = mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 16), jm.trim, 0, 1.44, 0);
+    collar.rotation.x = Math.PI / 2;
+    body.add(collar);
+  }
   for (const a of [armL, armR]) a.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), skin, 0, -0.63, 0));
   const legL = limb(-0.11, HIP_Y, 0.78, 0.085, pants, pose);
   const legR = limb(0.11, HIP_Y, 0.78, 0.085, pants, pose);
