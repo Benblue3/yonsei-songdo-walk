@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildCampus, pushOut, SPAWN, BUILDINGS, PATHS, ORIGIN } from './campus.js';
+import { buildCampus, pushOut, insideOBB, SPAWN, BUILDINGS, PATHS, ORIGIN } from './campus.js';
 import { createEnvironment } from './environment.js';
 import { makeAvatar, animateAvatar } from './avatar.js';
 
@@ -35,7 +35,7 @@ for (const l of campus.labels) {
 }
 
 // ---------- 플레이어 ----------
-const me = { id: null, name: '', x: SPAWN.x, z: SPAWN.z, ry: SPAWN.yaw + Math.PI, moving: false, avatar: null };
+const me = { id: null, name: '', x: SPAWN.x, z: SPAWN.z, ry: SPAWN.yaw + Math.PI, moving: false, avatar: null, sit: null };
 const others = new Map(); // id -> {avatar,tag,x,z,ry,tx,tz,tr,moving}
 let yaw = SPAWN.yaw, pitch = 0.32, dist = 9;
 const keys = new Set();
@@ -66,6 +66,8 @@ addEventListener('keydown', (e) => {
   }
   if (document.activeElement?.tagName === 'INPUT') return;
   if (e.key === 'Enter' && me.id) { e.preventDefault(); chatInput.focus(); keys.clear(); return; }
+  if (e.code === 'KeyE' && me.avatar && !e.repeat) { toggleSit(); return; }
+  if (e.code === 'KeyM' && me.avatar && !e.repeat) { toggleGo(); return; }
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -106,6 +108,82 @@ joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) joyMov
 const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; };
 joyEl.addEventListener('pointerup', joyEnd);
 joyEl.addEventListener('pointercancel', joyEnd);
+
+// ---------- 벤치에 앉기 ----------
+const actBtn = $('actBtn');
+function nearestBench() {
+  let best = null, bd = 2.4;
+  for (const b of campus.benches) {
+    const d = Math.hypot(b.x - me.x, b.z - me.z);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+function toggleSit() {
+  if (me.sit) return standUp();
+  const b = nearestBench();
+  if (!b) return;
+  me.sit = b;
+  me.x = b.x; me.z = b.z; me.ry = b.ry;
+  keys.clear();
+}
+function standUp() {
+  const b = me.sit;
+  me.sit = null;
+  me.x = b.x + Math.sin(b.ry) * 0.9;
+  me.z = b.z + Math.cos(b.ry) * 0.9;
+}
+actBtn.addEventListener('click', () => { toggleSit(); actBtn.blur(); });
+if (new URLSearchParams(location.search).has('debug')) window.__dbg = { me, campus, toggleSit };
+
+// ---------- 바로가기 (건물 지정 이동) ----------
+const goPanel = $('goPanel');
+const ZONES = ['0구역 · 문', '1구역 · 도서관', '2구역 · 운동장', '3구역 · 자유관·1학사', '4구역 · 진리관·2학사', '5구역 · 종합관 일대'];
+{
+  const byZone = new Map();
+  for (const t of campus.targets) {
+    if (!byZone.has(t.zone)) byZone.set(t.zone, []);
+    byZone.get(t.zone).push(t);
+  }
+  for (const z of [...byZone.keys()].sort()) {
+    const h = document.createElement('div');
+    h.className = 'zone';
+    h.textContent = ZONES[z];
+    goPanel.appendChild(h);
+    for (const t of byZone.get(z).sort((a, b) => a.id.localeCompare(b.id))) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = `<span class="num"></span><span class="nm"></span>`;
+      btn.querySelector('.num').textContent = t.id === 'YD' ? '' : t.id;
+      btn.querySelector('.nm').textContent = t.name;
+      btn.addEventListener('click', () => { teleport(t); toggleGo(false); });
+      goPanel.appendChild(btn);
+    }
+  }
+}
+function toggleGo(force) {
+  goPanel.hidden = force === undefined ? !goPanel.hidden : !force;
+}
+$('goBtn').addEventListener('click', () => { toggleGo(); $('goBtn').blur(); });
+
+function teleport(t) {
+  if (me.sit) me.sit = null;
+  let spot = { x: t.x, z: t.z };
+  if (!t.flat) {
+    // 건물 네 면 앞 중 막히지 않고 도서관(원점)에 가까운 곳
+    const a = (t.ang * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const cands = [[-t.hw - 10, 0], [t.hw + 10, 0], [0, -t.hd - 10], [0, t.hd + 10]].map(([lx, lz]) => ({
+      x: t.x + lx * cs - lz * sn, z: t.z + lx * sn + lz * cs,
+    }));
+    const ok = cands.filter((p) => !campus.colliders.some((o) => insideOBB(o, p.x, p.z, 1)));
+    spot = (ok.length ? ok : cands).sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))[0];
+  }
+  me.x = spot.x; me.z = spot.z;
+  // 건물을 바라보도록 카메라를 플레이어 뒤에 둔다
+  const dx = t.x - me.x, dz = t.z - me.z;
+  if (Math.hypot(dx, dz) > 0.5) { yaw = Math.atan2(-dx, -dz); me.ry = Math.atan2(dx, dz); }
+  pitch = 0.32; dist = Math.max(dist, 12);
+}
 
 // ---------- 네트워크 ----------
 const socket = io({ autoConnect: false });
@@ -154,7 +232,7 @@ socket.on('state', (list) => {
       o = { avatar, tag: makeTag(p.name), x: p.x, z: p.z, ry: p.ry };
       others.set(p.id, o);
     }
-    o.tx = p.x; o.tz = p.z; o.tr = p.ry; o.moving = p.moving;
+    o.tx = p.x; o.tz = p.z; o.tr = p.ry; o.moving = p.moving; o.sit = p.sit || 0;
   }
   for (const [id, o] of others) {
     if (seen.has(id)) continue;
@@ -222,8 +300,8 @@ function drawMinimap() {
   for (const b of BUILDINGS) {
     mg.save();
     mg.translate(mmX(b.x), mmY(b.y));
-    mg.rotate(((b.a ?? 33) * Math.PI) / 180);
-    const field = b.kind && b.kind !== 'glass' && b.kind !== 'brick';
+    mg.rotate(((b.a ?? 32) * Math.PI) / 180);
+    const field = !!b.kind;
     mg.fillStyle = field ? 'rgba(90,160,90,0.8)' : b.id === '101' ? '#ffd166' : 'rgba(235,230,220,0.9)';
     mg.fillRect((-b.w / 2) * MM_SCALE, (-b.d / 2) * MM_SCALE, b.w * MM_SCALE, b.d * MM_SCALE);
     mg.restore();
@@ -244,7 +322,7 @@ const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
 const headPos = new THREE.Vector3();
 let sendT = 0, mmT = 0;
-const lastSent = { x: 0, z: 0, ry: 0, moving: false };
+const lastSent = { x: 0, z: 0, ry: 0, moving: false, sit: 0 };
 const BOUND = 520;
 
 function stepPlayer(dt) {
@@ -257,6 +335,8 @@ function stepPlayer(dt) {
   const mag = Math.min(1, Math.hypot(fx, fz));
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (joyId !== null && mag > 0.95);
   me.moving = mag > 0.1;
+  if (me.sit && me.moving) standUp();
+  if (me.sit) me.moving = false;
   if (me.moving) {
     const speed = (run ? 9 : 4.5) * mag;
     // 카메라 기준 앞/오른쪽 방향
@@ -276,7 +356,7 @@ function stepPlayer(dt) {
   }
   me.avatar.group.position.set(me.x, 0, me.z);
   me.avatar.group.rotation.y = me.ry;
-  animateAvatar(me.avatar, dt, me.moving, run);
+  animateAvatar(me.avatar, dt, me.moving, run, me.sit ? me.sit.seatY : 0);
 }
 
 function lerpAngle(a, b, t) {
@@ -301,9 +381,9 @@ function tick() {
     sendT += dt;
     if (sendT > 0.1) {
       sendT = 0;
-      if (Math.abs(lastSent.x - me.x) + Math.abs(lastSent.z - me.z) + Math.abs(lastSent.ry - me.ry) > 0.01 || lastSent.moving !== me.moving) {
-        socket.emit('move', { x: +me.x.toFixed(2), z: +me.z.toFixed(2), ry: +me.ry.toFixed(3), moving: me.moving });
-        Object.assign(lastSent, { x: me.x, z: me.z, ry: me.ry, moving: me.moving });
+      if (Math.abs(lastSent.x - me.x) + Math.abs(lastSent.z - me.z) + Math.abs(lastSent.ry - me.ry) > 0.01 || lastSent.moving !== me.moving || lastSent.sit !== (me.sit?.seatY || 0)) {
+        socket.emit('move', { x: +me.x.toFixed(2), z: +me.z.toFixed(2), ry: +me.ry.toFixed(3), moving: me.moving, sit: me.sit?.seatY || 0 });
+        Object.assign(lastSent, { x: me.x, z: me.z, ry: me.ry, moving: me.moving, sit: me.sit?.seatY || 0 });
       }
     }
   }
@@ -313,7 +393,7 @@ function tick() {
     o.ry = lerpAngle(o.ry, o.tr, k);
     o.avatar.group.position.set(o.x, 0, o.z);
     o.avatar.group.rotation.y = o.ry;
-    animateAvatar(o.avatar, dt, o.moving, false);
+    animateAvatar(o.avatar, dt, o.moving, false, o.sit);
   }
 
   // 3인칭 카메라
@@ -326,6 +406,16 @@ function tick() {
   camera.lookAt(me.x, ty, me.z);
 
   env.update(dt, me.x, me.z);
+
+  // 벤치 근처면 앉기 버튼
+  if (me.avatar) {
+    const label = me.sit ? '일어나기 (E)' : nearestBench() ? '앉기 (E)' : '';
+    if (actBtn.dataset.label !== label) {
+      actBtn.dataset.label = label;
+      actBtn.textContent = label;
+      actBtn.hidden = !label;
+    }
+  }
 
   // 이름표·말풍선·건물 라벨
   if (me.tag) placeOverlay(me.tag.el, headPos.set(me.x, 2.15, me.z), 200);

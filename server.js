@@ -11,7 +11,8 @@ const CHAT_HISTORY = 50;
 const TICK_MS = 100;          // 10Hz 상태 브로드캐스트
 
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
+// no-cache: 업데이트 후 친구들 브라우저가 옛 파일을 쓰지 않도록 항상 재검증
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 const server = http.createServer(app);
@@ -36,7 +37,7 @@ io.on('connection', (socket) => {
       return;
     }
     const name = clean(data?.name, 16) || '방문자';
-    const p = { id: socket.id, name, color: randomColor(), x: 0, z: 0, ry: 0, moving: false };
+    const p = { id: socket.id, name, color: randomColor(), x: 0, z: 0, ry: 0, moving: false, sit: 0 };
     players.set(socket.id, p);
     ack?.({ ok: true, self: p, chat: chatLog });
     pushChat({ system: true, text: `${name} 님이 산책을 시작했어요.` });
@@ -49,6 +50,7 @@ io.on('connection', (socket) => {
     p.z = num(d.z, 2000);
     p.ry = num(d.ry, 100);
     p.moving = !!d.moving;
+    p.sit = Math.max(0, Math.min(2, Number(d.sit) || 0)); // 앉은 의자 높이(0 = 서 있음)
   });
 
   socket.on('chat', (text) => {
