@@ -1,11 +1,11 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { buildCampus, pushOut, SPAWN, BUILDINGS, PATHS, ORIGIN } from './campus.js';
 import { createEnvironment } from './environment.js';
 import { makeAvatar, animateAvatar } from './avatar.js';
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- ?뚮뜑??/ ??----------
+// ---------- 렌더러 / 씬 ----------
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -25,7 +25,7 @@ resize();
 const campus = buildCampus(scene);
 const env = createEnvironment(scene, renderer, campus);
 
-// ---------- ?ㅻ쾭?덉씠 (嫄대Ъ ?쇰꺼) ----------
+// ---------- 오버레이 (건물 라벨) ----------
 const overlay = $('overlay');
 for (const l of campus.labels) {
   l.el = document.createElement('div');
@@ -34,9 +34,9 @@ for (const l of campus.labels) {
   overlay.appendChild(l.el);
 }
 
-// ---------- ?뚮젅?댁뼱 ----------
+// ---------- 플레이어 ----------
 const me = { id: null, name: '', x: SPAWN.x, z: SPAWN.z, ry: SPAWN.yaw + Math.PI, moving: false, avatar: null };
-const others = new Map(); // id -> {name,color,avatar,tag,x,z,ry,tx,tz,tr,moving}
+const others = new Map(); // id -> {avatar,tag,x,z,ry,tx,tz,tr,moving}
 let yaw = SPAWN.yaw, pitch = 0.32, dist = 9;
 const keys = new Set();
 const joy = { x: 0, y: 0 };
@@ -57,7 +57,7 @@ function say(tag, text) {
   tag.timer = setTimeout(() => tag.el.classList.remove('talking'), 6000);
 }
 
-// ---------- ?낅젰 ----------
+// ---------- 입력 ----------
 const chatInput = $('chatInput');
 addEventListener('keydown', (e) => {
   if (document.activeElement === chatInput) {
@@ -87,10 +87,10 @@ canvas.addEventListener('pointermove', (e) => {
 const endDrag = (e) => { if (drag?.id === e.pointerId) drag = null; };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
-const MAX_DIST = new URLSearchParams(location.search).has('overview') ? 800 : 45; // ?overview: ?뚯뒪?몄슜 ?꾩껜 蹂닿린
+const MAX_DIST = new URLSearchParams(location.search).has('overview') ? 800 : 45; // ?overview: 테스트용 전체 보기
 canvas.addEventListener('wheel', (e) => { dist = Math.max(3, Math.min(MAX_DIST, dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
 
-// 紐⑤컮??議곗씠?ㅽ떛
+// 모바일 조이스틱
 const joyEl = $('joy'), knob = $('knob');
 let joyId = null;
 function joyMove(e) {
@@ -107,7 +107,7 @@ const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; joy.x =
 joyEl.addEventListener('pointerup', joyEnd);
 joyEl.addEventListener('pointercancel', joyEnd);
 
-// ---------- ?ㅽ듃?뚰겕 ----------
+// ---------- 네트워크 ----------
 const socket = io({ autoConnect: false });
 const logEl = $('log');
 
@@ -130,16 +130,14 @@ function addChat(m) {
 }
 
 function join(name) {
-  return new Promise((resolve) => {
-    socket.emit('join', { name }, resolve);
-  });
+  return new Promise((resolve) => socket.emit('join', { name }, resolve));
 }
 
 socket.on('connect', async () => {
   $('net').hidden = true;
   if (!me.name) return;
-  const res = await join(me.name); // ?ъ뿰寃????ㅼ떆 ?낆옣
-  if (res?.ok) { me.id = res.self.id; }
+  const res = await join(me.name); // 재연결 시 다시 입장
+  if (res?.ok) me.id = res.self.id;
 });
 socket.on('disconnect', () => { $('net').hidden = false; });
 socket.on('chat', addChat);
@@ -174,15 +172,17 @@ $('joinForm').addEventListener('submit', async (e) => {
   $('joinBtn').disabled = true;
   $('joinErr').textContent = '';
   if (!socket.connected) {
+    $('joinBtn').textContent = '서버 깨우는 중…';
     socket.connect();
     await new Promise((r, j) => {
-      const t = setTimeout(() => j(), 45000); // 臾대즺 ?쒕쾭媛 ?좊뱾???덉쑝硫?源⑥뼱?섎뒗 ???쒓컙??嫄몃┝
+      const t = setTimeout(() => j(), 60000); // 무료 서버가 잠들어 있으면 깨어나는 데 시간이 걸림
       socket.once('connect', () => { clearTimeout(t); r(); });
     }).catch(() => {});
   }
-  const res = socket.connected ? await join(name) : { ok: false, error: '?쒕쾭???곌껐?섏? 紐삵뻽?댁슂. ?좎떆 ???ㅼ떆 ?쒕룄??二쇱꽭??' };
+  const res = socket.connected ? await join(name) : { ok: false, error: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.' };
   $('joinBtn').disabled = false;
-  if (!res?.ok) { $('joinErr').textContent = res?.error || '?낆옣???ㅽ뙣?덉뼱??'; return; }
+  $('joinBtn').textContent = '산책 시작';
+  if (!res?.ok) { $('joinErr').textContent = res?.error || '입장에 실패했어요.'; return; }
   try { localStorage.setItem('ysw-name', name); } catch {}
   me.id = res.self.id;
   me.name = name;
@@ -194,7 +194,6 @@ $('joinForm').addEventListener('submit', async (e) => {
   $('join').remove();
   $('hud').hidden = false;
 });
-$('joinBtn').addEventListener('click', () => {}); // iOS ?ъ빱??蹂댁젙
 try { $('nameInput').value = localStorage.getItem('ysw-name') || ''; } catch {}
 
 $('chatForm').addEventListener('submit', (e) => {
@@ -205,45 +204,45 @@ $('chatForm').addEventListener('submit', (e) => {
   chatInput.blur();
 });
 
-// ---------- 誘몃땲留?----------
+// ---------- 미니맵 ----------
 const mm = $('minimap'), mg = mm.getContext('2d');
 const MM_SCALE = 0.19;
+const mmX = (px) => px * MM_SCALE + 3, mmY = (py) => py * MM_SCALE - 2;
 function drawMinimap() {
-  const W = mm.width, H = mm.height;
-  mg.clearRect(0, 0, W, H);
-  const toM = (x, z) => [(x + ORIGIN.x) * MM_SCALE + 3, (z + ORIGIN.y) * MM_SCALE - 2];
+  mg.clearRect(0, 0, mm.width, mm.height);
   mg.lineCap = 'round';
   for (const p of PATHS) {
     mg.strokeStyle = p.t === 'road' ? 'rgba(120,120,120,0.8)' : 'rgba(220,214,200,0.75)';
     mg.lineWidth = Math.max(1, p.w * MM_SCALE);
     mg.beginPath();
-    mg.moveTo(p.x1 * MM_SCALE + 3, p.y1 * MM_SCALE - 2);
-    mg.lineTo(p.x2 * MM_SCALE + 3, p.y2 * MM_SCALE - 2);
+    mg.moveTo(mmX(p.x1), mmY(p.y1));
+    mg.lineTo(mmX(p.x2), mmY(p.y2));
     mg.stroke();
   }
   for (const b of BUILDINGS) {
     mg.save();
-    mg.translate(b.x * MM_SCALE + 3, b.y * MM_SCALE - 2);
+    mg.translate(mmX(b.x), mmY(b.y));
     mg.rotate(((b.a ?? 33) * Math.PI) / 180);
-    mg.fillStyle = b.kind && b.kind !== 'glass' && b.kind !== 'brick' ? 'rgba(90,160,90,0.8)' : b.id === '101' ? '#ffd166' : 'rgba(235,230,220,0.9)';
+    const field = b.kind && b.kind !== 'glass' && b.kind !== 'brick';
+    mg.fillStyle = field ? 'rgba(90,160,90,0.8)' : b.id === '101' ? '#ffd166' : 'rgba(235,230,220,0.9)';
     mg.fillRect((-b.w / 2) * MM_SCALE, (-b.d / 2) * MM_SCALE, b.w * MM_SCALE, b.d * MM_SCALE);
     mg.restore();
   }
-  for (const o of others.values()) {
-    const [x, y] = toM(o.x, o.z);
-    mg.fillStyle = '#7fd3ff';
-    mg.beginPath(); mg.arc(x, y, 2.6, 0, 7); mg.fill();
-  }
-  const [x, y] = toM(me.x, me.z);
-  mg.fillStyle = '#ff5a5a';
-  mg.beginPath(); mg.arc(x, y, 3.4, 0, 7); mg.fill();
+  const dot = (x, z, r, c) => {
+    mg.fillStyle = c;
+    mg.beginPath(); mg.arc(mmX(x + ORIGIN.x), mmY(z + ORIGIN.y), r, 0, 7); mg.fill();
+  };
+  for (const o of others.values()) dot(o.x, o.z, 2.6, '#7fd3ff');
+  dot(me.x, me.z, 3.4, '#ff5a5a');
+  const x = mmX(me.x + ORIGIN.x), y = mmY(me.z + ORIGIN.y);
   mg.strokeStyle = '#ff5a5a'; mg.lineWidth = 1.5;
   mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 9, y - Math.cos(yaw) * 9); mg.stroke();
 }
 
-// ---------- 猷⑦봽 ----------
+// ---------- 루프 ----------
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
+const headPos = new THREE.Vector3();
 let sendT = 0, mmT = 0;
 const lastSent = { x: 0, z: 0, ry: 0, moving: false };
 const BOUND = 520;
@@ -256,17 +255,17 @@ function stepPlayer(dt) {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
   fx += joy.x; fz -= joy.y;
   const mag = Math.min(1, Math.hypot(fx, fz));
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (joyId !== null && mag > 0.95);
   me.moving = mag > 0.1;
   if (me.moving) {
-    const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || mag > 0.95 && joyId !== null;
     const speed = (run ? 9 : 4.5) * mag;
-    // 移대찓??湲곗? ???ㅻⅨ履?    const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
+    // 카메라 기준 앞/오른쪽 방향
+    const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
     const rgtX = -fwdZ, rgtZ = fwdX;
     let dx = fwdX * fz + rgtX * fx, dz = fwdZ * fz + rgtZ * fx;
     const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     me.x += dx * speed * dt; me.z += dz * speed * dt;
-    const target = Math.atan2(dx, dz);
-    me.ry = lerpAngle(me.ry, target, 1 - Math.exp(-dt * 12));
+    me.ry = lerpAngle(me.ry, Math.atan2(dx, dz), 1 - Math.exp(-dt * 12));
     for (const o of campus.colliders) {
       if (Math.abs(o.x - me.x) > 160 || Math.abs(o.z - me.z) > 160) continue;
       const p = pushOut(o, me.x, me.z, 0.45);
@@ -277,7 +276,7 @@ function stepPlayer(dt) {
   }
   me.avatar.group.position.set(me.x, 0, me.z);
   me.avatar.group.rotation.y = me.ry;
-  animateAvatar(me.avatar, dt, me.moving, keys.has('ShiftLeft') || keys.has('ShiftRight'));
+  animateAvatar(me.avatar, dt, me.moving, run);
 }
 
 function lerpAngle(a, b, t) {
@@ -287,14 +286,12 @@ function lerpAngle(a, b, t) {
 }
 
 function placeOverlay(el, pos, maxDist) {
-  tmp.copy(pos).project(camera);
   const d = camera.position.distanceTo(pos);
+  tmp.copy(pos).project(camera);
   if (tmp.z > 1 || d > maxDist || Math.abs(tmp.x) > 1.1 || Math.abs(tmp.y) > 1.1) { el.style.display = 'none'; return; }
   el.style.display = '';
   const x = (tmp.x * 0.5 + 0.5) * innerWidth, y = (-tmp.y * 0.5 + 0.5) * innerHeight;
   el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-  el.style.left = '0'; el.style.top = '0';
-  return d;
 }
 
 function tick() {
@@ -319,20 +316,20 @@ function tick() {
     animateAvatar(o.avatar, dt, o.moving, false);
   }
 
-  // 移대찓??(3?몄묶)
-  const tx = me.x, tz = me.z, ty = 1.5;
+  // 3인칭 카메라
+  const ty = 1.5;
   camera.position.set(
-    tx + Math.sin(yaw) * Math.cos(pitch) * dist,
+    me.x + Math.sin(yaw) * Math.cos(pitch) * dist,
     ty + Math.sin(pitch) * dist,
-    tz + Math.cos(yaw) * Math.cos(pitch) * dist
+    me.z + Math.cos(yaw) * Math.cos(pitch) * dist
   );
-  camera.lookAt(tx, ty, tz);
+  camera.lookAt(me.x, ty, me.z);
 
   env.update(dt, me.x, me.z);
 
-  // ?ㅻ쾭?덉씠
-  if (me.tag) placeOverlay(me.tag.el, tmp.set(me.x, 2.15, me.z).clone(), 200);
-  for (const o of others.values()) placeOverlay(o.tag.el, new THREE.Vector3(o.x, 2.15, o.z), 120);
+  // 이름표·말풍선·건물 라벨
+  if (me.tag) placeOverlay(me.tag.el, headPos.set(me.x, 2.15, me.z), 200);
+  for (const o of others.values()) placeOverlay(o.tag.el, headPos.set(o.x, 2.15, o.z), 120);
   for (const l of campus.labels) placeOverlay(l.el, l.pos, 230);
 
   mmT += dt;
