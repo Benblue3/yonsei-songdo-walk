@@ -1,0 +1,75 @@
+:root {
+  --navy: #1f3a6e;
+  --panel: rgba(16, 24, 40, 0.62);
+  --text: #f4f2ec;
+  --muted: #b9c0cc;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; color: var(--text);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+/* 입장 */
+#join { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(ellipse at top, rgba(31,58,110,0.55), rgba(5,10,25,0.85)); z-index: 10; }
+.card { width: min(380px, 100%); background: rgba(250,248,243,0.97); color: #1d2433; border-radius: 14px;
+  padding: 28px 24px 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+.eyebrow { font-size: 10.5px; letter-spacing: 0.12em; color: var(--navy); font-weight: 700; }
+.card h1 { margin: 6px 0 6px; font-size: 24px; }
+.sub { margin: 0 0 20px; color: #5a6272; font-size: 14px; line-height: 1.5; }
+.card label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; }
+.card input { width: 100%; font-size: 16px; padding: 11px 12px; border: 1.5px solid #cfd4dc; border-radius: 9px; outline: none; }
+.card input:focus { border-color: var(--navy); }
+.card button { margin-top: 14px; width: 100%; padding: 12px; font-size: 16px; font-weight: 700; color: #fff;
+  background: var(--navy); border: 0; border-radius: 9px; cursor: pointer; }
+.card button:disabled { opacity: 0.6; cursor: wait; }
+.err { color: #c0392b; font-size: 13px; min-height: 1em; margin: 10px 0 0; }
+
+/* HUD */
+.panel { background: var(--panel); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border-radius: 10px; padding: 10px 12px; position: fixed; }
+#clock { top: 12px; left: 12px; min-width: 170px; }
+#date { font-size: 13px; color: var(--muted); }
+#time { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+#weather { font-size: 13px; margin-top: 2px; }
+#who { top: 12px; right: 12px; font-size: 13px; padding: 7px 11px; }
+#minimap { position: fixed; top: 48px; right: 12px; border-radius: 10px; background: rgba(16,24,40,0.62); }
+#chat { left: 12px; bottom: 12px; width: min(360px, calc(100vw - 24px)); padding: 8px; }
+#log { max-height: 180px; overflow-y: auto; font-size: 13.5px; line-height: 1.45; padding: 2px 4px 6px;
+  overflow-wrap: anywhere; }
+#log .sys { color: var(--muted); font-size: 12.5px; }
+#log b { font-weight: 700; }
+#chatInput { width: 100%; padding: 8px 10px; font-size: 14px; border-radius: 7px; border: 0;
+  background: rgba(255,255,255,0.9); color: #1d2433; outline: none; }
+#help { position: fixed; bottom: 14px; right: 14px; font-size: 12px; color: rgba(255,255,255,0.8);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+#net { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #c0392b; color: #fff;
+  padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+
+/* 이름표 / 말풍선 / 건물 라벨 */
+.tag { position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; will-change: transform; }
+.tag .nm { font-size: 12.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(0,0,0,0.5); }
+.tag .bubble { display: none; margin: 0 auto 4px; max-width: 220px; white-space: normal; background: #fff; color: #1d2433;
+  font-size: 13.5px; padding: 6px 10px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); position: relative; }
+.tag .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
+  border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.tag.talking .bubble { display: block; }
+.blabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 12px; font-weight: 600;
+  padding: 3px 8px; border-radius: 6px; background: rgba(31,58,110,0.78); color: #fff; }
+
+#joy { display: none; position: fixed; right: 24px; bottom: 60px; width: 120px; height: 120px; border-radius: 50%;
+  background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.35); touch-action: none; }
+#knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+  background: rgba(255,255,255,0.6); }
+
+@media (pointer: coarse) {
+  #joy { display: block; }
+  #help { display: none; }
+  #chat { width: calc(100vw - 170px); }
+  #log { max-height: 110px; }
+}
+@media (max-width: 520px) {
+  #minimap { display: none; }
+  #time { font-size: 22px; }
+}

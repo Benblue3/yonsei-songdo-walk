@@ -1,0 +1,17 @@
+{
+  "name": "yonsei-songdo-walk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "2014, 송도 국캠 산책 - 친구들과 함께 걷는 연세대 국제캠퍼스",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

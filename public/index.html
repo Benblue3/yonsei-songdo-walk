@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>2014, 송도 국캠 산책</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="overlay"></div>
+
+  <!-- 입장 화면 -->
+  <div id="join">
+    <form id="joinForm" class="card">
+      <div class="eyebrow">YONSEI UNIVERSITY · INTERNATIONAL CAMPUS</div>
+      <h1>2014, 송도 국캠 산책</h1>
+      <p class="sub">언더우드기념도서관 앞 광장에서 친구들과 천천히 걸어요.</p>
+      <label for="nameInput">이름</label>
+      <input id="nameInput" maxlength="16" placeholder="예: 새내기 민지" autocomplete="off" required />
+      <button type="submit" id="joinBtn">산책 시작</button>
+      <p id="joinErr" class="err"></p>
+    </form>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="clock" class="panel">
+      <div id="date"></div>
+      <div id="time"></div>
+      <div id="weather">송도 날씨 불러오는 중…</div>
+    </div>
+    <div id="who" class="panel"><span id="count">1</span>명 산책 중</div>
+    <canvas id="minimap" width="180" height="168"></canvas>
+    <div id="chat" class="panel">
+      <div id="log"></div>
+      <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Enter 눌러 채팅" autocomplete="off" /></form>
+    </div>
+    <div id="help">WASD/방향키 이동 · Shift 달리기 · 드래그로 시점 · 휠 줌 · Enter 채팅</div>
+    <div id="joy"><div id="knob"></div></div>
+    <div id="net" hidden>서버 연결 중…</div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
