@@ -111,6 +111,7 @@ export function createEnvironment(scene, renderer, campus) {
   const INDOOR_BG = new THREE.Color('#1b1d21');
   return {
     setIndoor(v) { indoor = v; },
+    night: 0, // 0 = 낮, 1 = 밤 (야외 공간 조명용)
     update(dt, px, pz) {
       if (indoor) {
         // 실내: 하늘·비·별 없이 천장 조명처럼 위에서 고르게 비춘다 (시계는 계속 갱신)
@@ -139,6 +140,7 @@ export function createEnvironment(scene, renderer, campus) {
       // 낮/밤 계수
       const dayF = Math.min(clamp01((m - (rise - 25)) / 50), clamp01((set + 25 - m) / 50));
       const night = 1 - dayF;
+      this.night = night;
       const duskF = Math.max(0, 1 - Math.min(Math.abs(m - set), Math.abs(m - rise)) / 50) * (1 - gray * 0.8);
 
       if (!indoor) {

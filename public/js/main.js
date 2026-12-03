@@ -704,6 +704,7 @@ function tick() {
     animateAvatar(o.avatar, dt, o.moving, false, o.pose);
   }
   // 실내 NPC
+  for (const r of interiors.rooms) r.setLighting?.(env.night, r === room); // 아카라카 밤 조명
   interiors.update(dt, now);
   for (const n of npcList) animateAvatar(n.avatar, dt, false, false, n.pose);
   for (const n of campusNpcs) updateCampusNpc(n, dt, now);

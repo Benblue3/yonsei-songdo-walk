@@ -35,7 +35,7 @@ function box(parent, w, h, d, x, y, z, mat, cast = true) {
 }
 
 // 관중이 좌우로 흔들리는 동작은 GPU에서: 그룹 중심(aPivot)을 기준으로 무대 쪽 축(aAxis)을 따라 기울인다
-const sway = { uTime: { value: 0 }, uAmp: { value: 0.16 } };
+const sway = { uTime: { value: 0 }, uAmp: { value: 0.05 } }; // 아주 작게 좌우로
 function swayMaterial(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = sway.uTime;
@@ -45,6 +45,7 @@ function swayMaterial(mat) {
 attribute vec3 aPivot;
 attribute vec3 aAxis;
 attribute float aPhase;
+attribute float aJump;
 uniform float uTime;
 uniform float uAmp;
 vec3 swayRot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }`)
@@ -54,6 +55,9 @@ mvPosition = instanceMatrix * mvPosition;
 #endif
 float swayA = uAmp * sin(uTime + aPhase);
 mvPosition.xyz = aPivot + swayRot(mvPosition.xyz - aPivot, aAxis, swayA);
+// 무리마다 약 8초에 한 번, 1초쯤 제자리에서 통통 뛴다 (aJump로 시작 시점을 흩어 놓음)
+float jumping = step(0.88, fract(uTime * 0.04 + aJump));
+mvPosition.y += jumping * 0.32 * abs(sin(uTime * 2.0 + aPhase));
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`);
   };
@@ -72,7 +76,7 @@ function buildCrowd(g) {
     for (const i of ids) { cx += people[i].x; cz += people[i].z; }
     cx /= ids.length; cz /= ids.length;
     const fx = stageC.x - cx, fz = stageC.z - cz, fl = Math.hypot(fx, fz) || 1;
-    groups.push({ ids, pivot: [cx, people[ids[0]].y, cz], axis: [fx / fl, 0, fz / fl], phase: (r() - 0.5) * 0.35 });
+    groups.push({ ids, pivot: [cx, people[ids[0]].y, cz], axis: [fx / fl, 0, fz / fl], phase: (r() - 0.5) * 0.35, jump: r() });
   };
   const addPerson = (x, y, z) => {
     const c = r() < 0.06 ? blues[5] : blues[Math.floor(r() * 5)];
@@ -108,11 +112,13 @@ function buildCrowd(g) {
 
   const N = people.length;
   const pivot = new Float32Array(N * 3), axis = new Float32Array(N * 3), phase = new Float32Array(N);
-  for (const gr of groups) for (const i of gr.ids) { pivot.set(gr.pivot, i * 3); axis.set(gr.axis, i * 3); phase[i] = gr.phase; }
-  const withSway = (geo, p = pivot, a = axis, ph = phase) => {
+  const jump = new Float32Array(N);
+  for (const gr of groups) for (const i of gr.ids) { pivot.set(gr.pivot, i * 3); axis.set(gr.axis, i * 3); phase[i] = gr.phase; jump[i] = gr.jump; }
+  const withSway = (geo, p = pivot, a = axis, ph = phase, j = jump) => {
     geo.setAttribute('aPivot', new THREE.InstancedBufferAttribute(p, 3));
     geo.setAttribute('aAxis', new THREE.InstancedBufferAttribute(a, 3));
     geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(ph, 1));
+    geo.setAttribute('aJump', new THREE.InstancedBufferAttribute(j, 1));
     return geo;
   };
   const torsoG = withSway(new THREE.CylinderGeometry(0.25, 0.21, 0.64, 10).translate(0, 1.13, 0));
@@ -137,9 +143,9 @@ function buildCrowd(g) {
   });
   // 어깨동무: 무리마다 어깨 높이로 이어진 팔(파란 소매)
   const multi = groups.filter((gr) => gr.ids.length > 1);
-  const bp = new Float32Array(multi.length * 3), ba = new Float32Array(multi.length * 3), bph = new Float32Array(multi.length);
-  multi.forEach((gr, k) => { bp.set(gr.pivot, k * 3); ba.set(gr.axis, k * 3); bph[k] = gr.phase; });
-  const bars = new THREE.InstancedMesh(withSway(new THREE.BoxGeometry(1, 0.1, 0.12), bp, ba, bph), swayMaterial(std('#2a5bd0')), multi.length);
+  const bp = new Float32Array(multi.length * 3), ba = new Float32Array(multi.length * 3), bph = new Float32Array(multi.length), bj = new Float32Array(multi.length);
+  multi.forEach((gr, k) => { bp.set(gr.pivot, k * 3); ba.set(gr.axis, k * 3); bph[k] = gr.phase; bj[k] = gr.jump; });
+  const bars = new THREE.InstancedMesh(withSway(new THREE.BoxGeometry(1, 0.1, 0.12), bp, ba, bph, bj), swayMaterial(std('#2a5bd0')), multi.length);
   multi.forEach((gr, k) => {
     const a = people[gr.ids[0]], b = people[gr.ids[gr.ids.length - 1]];
     const len = Math.hypot(b.x - a.x, b.z - a.z) + 0.4;
@@ -276,7 +282,7 @@ function buildStage(g, performers) {
     cone.geometry.translate(0, -4.75, 0);
     const pivot = new THREE.Group();
     pivot.position.set(-10 + i * 4, 9.7, -4.2); pivot.add(cone); g.add(pivot);
-    beams.push({ pivot, phase: i * 0.9 });
+    beams.push({ pivot, cone, phase: i * 0.9 });
   });
 
   // 악기
@@ -328,6 +334,46 @@ function buildStage(g, performers) {
   return beams;
 }
 
+// 축제 조명: 객석 위 조명탑 4개, 무대·객석을 비추는 스포트라이트, 공연장 전체를 밝히는 빛, 전구 장식
+function buildFestivalLights(g) {
+  const lights = new THREE.Group();
+  lights.visible = false;
+  g.add(lights);
+  const hemi = new THREE.HemisphereLight('#cfdcff', '#fff4e0', 0);
+  lights.add(hemi);
+  const spots = [];
+  const spot = (color, from, to, angle) => {
+    const s = new THREE.SpotLight(color, 0, 0, angle, 0.5, 0);
+    s.position.set(...from); s.target.position.set(...to);
+    lights.add(s, s.target);
+    spots.push(s);
+  };
+  // 조명탑 (객석 양옆 위) → 무대와 객석
+  const towerMat = std('#8d939a', { metalness: 0.6, roughness: 0.35 });
+  const panel = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
+  for (const [phi, aim] of [[-1.45, [0, 3, -8]], [1.45, [0, 3, -8]], [-0.75, [0, 6, 28]], [0.75, [0, 6, 28]]]) {
+    const rr = RMAX + 3, x = Math.sin(phi) * rr, z = Math.cos(phi) * rr, base = NT * TH;
+    box(g, 0.5, 18, 0.5, x, base + 9, z, towerMat);
+    const head = box(g, 3.2, 1.6, 0.4, x, base + 18.5, z, panel, false);
+    head.rotation.y = Math.atan2(aim[0] - x, aim[2] - z); // 조명판이 비추는 쪽을 향하게
+    spot('#ffffff', [x, base + 18.5, z], aim, 0.55);
+  }
+  spot('#dfe8ff', [0, 13, -6], [0, 4, 30], 0.9);   // 무대 지붕에서 객석으로
+  spot('#fff1dc', [0, 14, 10], [0, 1.4, -8], 0.5);  // 객석 쪽에서 무대로
+  // 전구 장식: 객석 맨 위 가림막과 지붕 아치를 따라
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe9b0' });
+  const pts = [];
+  for (let a = -PHI; a <= PHI; a += 1.4 / (RMAX + 1.4)) pts.push([Math.sin(a) * (RMAX + 1.4), NT * TH + 1.3, Math.cos(a) * (RMAX + 1.4)]);
+  for (let a = -PHI; a <= PHI; a += 1.2 / R0) pts.push([Math.sin(a) * (R0 - 0.1), 1.05, Math.cos(a) * (R0 - 0.1)]);
+  for (const z of [-15, -10, -5]) for (let a = 0.05; a < Math.PI; a += 0.06) pts.push([Math.cos(a) * 16, 12.6 + Math.sin(a) * 16 * 0.2, z]);
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 6, 5), bulbMat, pts.length);
+  const m4 = new THREE.Matrix4();
+  pts.forEach((p, i) => bulbs.setMatrixAt(i, m4.makeTranslation(p[0], p[1], p[2])));
+  bulbs.frustumCulled = false;
+  g.add(bulbs);
+  return { lights, hemi, spots, bulbMat };
+}
+
 export function buildAkaraka(scene) {
   const g = new THREE.Group();
   g.position.set(OX, 0, OZ);
@@ -336,6 +382,8 @@ export function buildAkaraka(scene) {
   const crowd = buildCrowd(g);
   const performers = [];
   const beams = buildStage(g, performers);
+  const { lights, hemi, spots, bulbMat } = buildFestivalLights(g);
+  let night = 0;
   const W = 2 * (RMAX + 10);
   const local = (x, z) => ({ x: x - OX, z: z - OZ });
   return {
@@ -363,9 +411,17 @@ export function buildAkaraka(scene) {
       if (z < STAGE.z0 - 2) z = STAGE.z0 - 2;
       return { x: x + OX, z: z + OZ };
     },
+    // 밤 조명: 어두울수록 공연장 전체 조명·조명탑·전구 장식을 밝힌다 (공연장 안에 있을 때만 켬)
+    setLighting(n, active) {
+      night = n;
+      lights.visible = active;
+      hemi.intensity = 0.35 + 1.25 * n;
+      for (const s of spots) s.intensity = 0.6 + 3.2 * n;
+      bulbMat.color.set('#ffe9b0').multiplyScalar(0.55 + 0.45 * n);
+    },
     updateNpcs(dt, now) {
       const t = now / 1000, w = (BPM / 60) * Math.PI; // 한 박에 한쪽으로
-      sway.uTime.value = t * w;
+      sway.uTime.value = ((now / 1000) % 3600) * w; // 1시간마다 되감음: 큰 값은 GPU 정밀도 때문에 멈춘 것처럼 보임
       const beat = t * w * 2;
       for (const p of performers) {
         const a = p.av;
@@ -394,6 +450,7 @@ export function buildAkaraka(scene) {
         }
       }
       for (const b of beams) {
+        b.cone.material.opacity = 0.14 + 0.22 * night;
         b.pivot.rotation.z = 0.5 * Math.sin(t * 0.9 + b.phase);
         b.pivot.rotation.x = 0.35 + 0.2 * Math.sin(t * 0.6 + b.phase);
       }
