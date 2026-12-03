@@ -7,7 +7,16 @@ import { makeAvatar, animateAvatar } from './avatar.js';
 const OX = 7000, OZ = 0;                       // 캠퍼스·다른 실내 공간과 카메라 시야가 겹치지 않게 멀리
 const R0 = 12, TD = 1.7, TH = 0.5, NT = 20;     // 객석: 시작 반지름, 단 깊이, 단 높이, 단 수
 const R1 = R0 + NT * TD, RMAX = R1 + 5, PHI = 1.75; // 객석 끝, 걸을 수 있는 최대 반지름, 객석 반각(±100°)
-const STAGE = { hw: 12, z0: -16, z1: -2, h: 1.4 };
+const STAGE = { hw: 12, z0: -17.6, z1: -2, h: 1.4 };
+const WALL_Z = STAGE.z0 + 0.3; // 무대 뒤 벽
+
+// 노천극장 셸 천장: 뒤 벽 위(v=0)에서 시작해 앞(v=1)으로 넓고 높게 펼쳐지는 면. u: 좌(-1)~우(1)
+function canopyPoint(u, v) {
+  const hw = 12.6 + (22 - 12.6) * Math.pow(v, 0.9);
+  const z = (WALL_Z - 0.3) + (-0.5 - (WALL_Z - 0.3)) * v + 0.9 * v * (1 - u * u);
+  const y = 8.4 + 6.6 * Math.pow(v, 1.6);
+  return new THREE.Vector3(u * hw, y, z);
+}
 const THRUST = { hw: 1.5, z0: -2, z1: 4 };
 const AISLES = [-1.15, -0.4, 0.4, 1.15];        // 계단 통로 방향(rad)
 const BPM = 120;
@@ -161,7 +170,14 @@ function buildVenue(g) {
   const r = rng(77);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), std('#4f7a44', { roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
-  const pit = new THREE.Mesh(new THREE.CircleGeometry(R0, 64), std('#c9c4ba'));
+  const pitTex = canvasTex(1024, 1024, (c, w, h) => { // 무대 앞 동심원 무늬 포장
+    c.fillStyle = '#cdc7bc'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#a9a398';
+    for (let rr = 40; rr < 512; rr += 62) { c.lineWidth = rr % 124 < 62 ? 10 : 5; c.beginPath(); c.arc(512, 512, rr, 0, Math.PI * 2); c.stroke(); }
+    c.lineWidth = 3; c.strokeStyle = 'rgba(120,112,100,0.5)';
+    for (let k = 0; k < 48; k++) { const a = (k / 48) * Math.PI * 2; c.beginPath(); c.moveTo(512 + Math.cos(a) * 60, 512 + Math.sin(a) * 60); c.lineTo(512 + Math.cos(a) * 512, 512 + Math.sin(a) * 512); c.stroke(); }
+  });
+  const pit = new THREE.Mesh(new THREE.CircleGeometry(R0, 64), std('#ffffff', { map: pitTex }));
   pit.rotation.x = -Math.PI / 2; pit.position.y = 0.01; pit.receiveShadow = true; g.add(pit);
   // 계단식 객석 (콘크리트 단 + 단 앞면)
   const topMat = std('#bdb8ae'), riserMat = std('#9d998f', { side: THREE.DoubleSide });
@@ -222,16 +238,94 @@ function buildVenue(g) {
 }
 
 function buildStage(g, performers) {
-  const deckMat = std('#4a4f57'), dark = std('#22252a'), white = std('#f2f3f4', { roughness: 0.4 });
+  const deckMat = std('#c9c3b8'), dark = std('#22252a'), stone = std('#b3afa8', { roughness: 0.9 });
   const sc = (STAGE.z0 + STAGE.z1) / 2;
   box(g, STAGE.hw * 2, STAGE.h, STAGE.z1 - STAGE.z0, 0, STAGE.h / 2, sc, deckMat);
   box(g, THRUST.hw * 2, STAGE.h, THRUST.z1 - THRUST.z0, 0, STAGE.h / 2, (THRUST.z0 + THRUST.z1) / 2, deckMat);
+  box(g, STAGE.hw * 2, 0.35, 0.7, 0, 0.175, STAGE.z1 + 0.35, stone);   // 무대 앞 낮은 화강암 단
   const skirt = std('#1f4fbf', { emissive: '#1f4fbf', emissiveIntensity: 0.3 });
   box(g, STAGE.hw * 2, 0.25, 0.05, 0, STAGE.h - 0.2, STAGE.z1 + 0.03, skirt, false);
   // 밴드·코러스 단 (뒤쪽)
   box(g, 20, 0.5, 3.6, 0, STAGE.h + 0.25, -12.8, dark);
   box(g, 20, 1.0, 2.2, 0, STAGE.h + 0.5, -15.2, dark);
-  // 뒤 LED 대형 화면 + 양옆 화면
+
+  // ── 노천극장의 상징: 무대 뒤 흰 패널 벽 + 위로 펼쳐진 셸 천장 ──
+  const panelTex = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#f1f0ec'; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(0,0,0,0.08)'; for (let x = 0; x <= w; x += 64) c.fillRect(x, 0, 2, h);
+    c.fillStyle = 'rgba(0,0,0,0.05)'; c.fillRect(0, h * 0.45, w, 2);
+    c.fillStyle = '#2f5fae'; c.fillRect(0, h - 10, w, 10);               // 패널 아래 파란 줄
+  });
+  panelTex.wrapS = THREE.RepeatWrapping;
+  const wallPanel = (x1, z1, x2, z2, hgt) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const tex = panelTex.clone(); tex.repeat.set(len / 4, 1); tex.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hgt), std('#ffffff', { map: tex, side: THREE.DoubleSide, roughness: 0.6 }));
+    m.position.set((x1 + x2) / 2, STAGE.h + hgt / 2, (z1 + z2) / 2);
+    m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  };
+  wallPanel(-6, WALL_Z, 6, WALL_Z, 6.9);                                  // 가운데 벽
+  const wing = [[6, WALL_Z, 6.4], [8.2, WALL_Z + 0.7, 5.8], [10.2, WALL_Z + 1.9, 5.1], [12, WALL_Z + 3.5]];
+  for (const sgn of [-1, 1]) for (let k = 0; k < 3; k++) {             // 양옆으로 꺾이며 앞으로 나오는 날개 패널
+    const [x1, z1, hgt] = wing[k], [x2, z2] = wing[k + 1];
+    wallPanel(sgn * x1, z1, sgn * x2, z2, hgt);
+  }
+  for (const sgn of [-1, 1]) box(g, 2.4, 3.4, 2.8, sgn * 13.6, 1.7, WALL_Z + 4.6, stone); // 양 끝 화강암 받침
+
+  // 셸 천장 (아랫면 흰 패널 + 방사형 회색 보 + 청록색 테두리)
+  const NU = 28, NV = 14, pos = [], uvs = [], idx = [];
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const p = canopyPoint(-1 + (2 * i) / NU, j / NV);
+    pos.push(p.x, p.y, p.z); uvs.push(i / NU * 6, j / NV * 3);
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+    const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const shellGeo = new THREE.BufferGeometry();
+  shellGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  shellGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  shellGeo.setIndex(idx); shellGeo.computeVertexNormals();
+  const ceilTex = canvasTex(128, 128, (c, w, h) => {
+    c.fillStyle = '#ecebe6'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(0,0,0,0.1)'; c.lineWidth = 1;
+    for (let x = 0; x <= w; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    for (let y = 0; y <= h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  });
+  ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping;
+  const shell = new THREE.Mesh(shellGeo, std('#ffffff', { map: ceilTex, side: THREE.DoubleSide, roughness: 0.7 }));
+  shell.castShadow = true; shell.receiveShadow = true;
+  g.add(shell);
+  const beamMat = std('#9f9d97', { roughness: 0.6 });
+  const beam = (p1, p2, t = 0.18) => {
+    const d = p2.clone().sub(p1), len = d.length();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, t, len), beamMat);
+    m.position.copy(p1).add(p2).multiplyScalar(0.5);
+    m.lookAt(p2.clone().add(g.position));
+    g.add(m);
+  };
+  const under = (u, v) => canopyPoint(u, v).add(new THREE.Vector3(0, -0.12, 0));
+  for (const u of [-1, -0.62, -0.28, 0.28, 0.62, 1]) for (let k = 0; k < 6; k++) beam(under(u * 0.55 + u * 0.45 * (k / 6), k / 6), under(u * 0.55 + u * 0.45 * ((k + 1) / 6), (k + 1) / 6));
+  for (let k = 0; k < 8; k++) beam(under(0, k / 8), under(0, (k + 1) / 8));
+  for (const v of [0.35, 0.7]) for (let k = 0; k < 12; k++) beam(under(-1 + k / 6, v), under(-1 + (k + 1) / 6, v), 0.12);
+  for (const [u, v] of [[-0.4, 0.45], [0.4, 0.45], [-0.25, 0.72], [0.25, 0.72]]) {   // 조명 걸이대
+    const p = under(u, v); box(g, 5, 0.25, 0.3, p.x, p.y - 0.9, p.z, dark, false);
+  }
+  const teal = std('#4f9a8e', { side: THREE.DoubleSide, roughness: 0.5 });
+  const rim = (pts) => { // 가장자리 띠 (두께 0.7)
+    const v = [], ix = [];
+    pts.forEach((p, i) => { v.push(p.x, p.y + 0.15, p.z, p.x, p.y - 0.55, p.z); if (i) { const a = (i - 1) * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(ix); geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, teal));
+  };
+  rim(Array.from({ length: 29 }, (_, i) => canopyPoint(-1 + i / 14, 1)));
+  for (const u of [-1, 1]) rim(Array.from({ length: 15 }, (_, i) => canopyPoint(u, i / 14)));
+  for (const x of [-9, -5, -1.5, 1.5, 5, 9]) box(g, 0.25, 1.4, 0.6, x, 9.1, WALL_Z - 0.5, std('#f4f4f2'), false); // 지붕 뒤 흰 핀
+
+  // LED 대형 화면 (벽 앞) + 앞 트러스에 보조 화면·현수막
   const screenTex = canvasTex(1024, 360, (c, w, h) => {
     const grd = c.createLinearGradient(0, 0, w, h);
     grd.addColorStop(0, '#0b2a6b'); grd.addColorStop(1, '#2f6fe0');
@@ -240,11 +334,11 @@ function buildStage(g, performers) {
     c.font = 'bold 150px Georgia, serif'; c.fillText('AKARAKA', w / 2, 200);
     c.font = '44px "Malgun Gothic",sans-serif'; c.fillText('2014 YONSEI · 아카라카를 온누리에', w / 2, 290);
   });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(14, 5), new THREE.MeshBasicMaterial({ map: screenTex }));
-  screen.position.set(0, 6.6, STAGE.z0 + 0.2); g.add(screen);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(11, 4), new THREE.MeshBasicMaterial({ map: screenTex }));
+  screen.position.set(0, 5.4, WALL_Z + 0.15); g.add(screen);
   for (const s of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.6), new THREE.MeshBasicMaterial({ map: screenTex }));
-    side.position.set(s * 10.5, 5.6, STAGE.z0 + 1.2); g.add(side);
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.1), new THREE.MeshBasicMaterial({ map: screenTex }));
+    side.position.set(s * 10.4, 7.6, -4.15); g.add(side);
   }
   const header = canvasTex(1024, 96, (c, w, h) => {
     c.fillStyle = '#1f4fbf'; c.fillRect(0, 0, w, h);
@@ -252,28 +346,14 @@ function buildStage(g, performers) {
     c.fillText('YONSEI AKARAKA', w / 2, h / 2 + 4);
   });
   const hdr = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.9), new THREE.MeshBasicMaterial({ map: header }));
-  hdr.position.set(0, 9.6, STAGE.z0 + 0.3); g.add(hdr);
-  // 트러스 기둥·상부 트러스, 스피커
+  hdr.position.set(0, 9.2, -3.7); g.add(hdr);
+  // 앞 트러스, 스피커
   const metal = std('#8d939a', { metalness: 0.6, roughness: 0.35 });
   for (const s of [-1, 1]) {
-    box(g, 0.4, 10, 0.4, s * 12.6, 5, STAGE.z0 + 1, metal);
     box(g, 0.4, 10, 0.4, s * 12.6, 5, -4, metal);
     for (let k = 0; k < 4; k++) box(g, 1.4, 1.1, 1.1, s * 13.8, STAGE.h + 0.55 + k * 1.15, -4.5, dark);
   }
-  box(g, 25.6, 0.5, 0.5, 0, 10, STAGE.z0 + 1, metal);
   box(g, 25.6, 0.5, 0.5, 0, 10, -4, metal);
-  // 아치형 지붕 (앞이 둥근 판) + 흰 철골 아치
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-16, 18); roofShape.lineTo(16, 18); roofShape.lineTo(16, 3);
-  roofShape.quadraticCurveTo(0, -3, -16, 3); roofShape.lineTo(-16, 18);
-  const roof = new THREE.Mesh(new THREE.ShapeGeometry(roofShape), std('#d6e0e2', { side: THREE.DoubleSide, transparent: true, opacity: 0.85, roughness: 0.3 }));
-  roof.rotation.x = -Math.PI / 2; roof.position.y = 12.5; // 도형 y → -z: 뒤(z=-18)는 곧고 앞은 둥글게
-  g.add(roof);
-  for (const z of [-15, -10, -5]) {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(16, 0.18, 6, 40, Math.PI), white);
-    arch.scale.y = 0.2; arch.position.set(0, 12.6, z); g.add(arch);
-  }
-  for (const s of [-1, 1]) for (const z of [-17, -3.5]) box(g, 0.5, 12.5, 0.5, s * 16, 6.25, z, white);
 
   // 조명: 위에서 내려오며 좌우로 움직이는 빛줄기
   const beams = [];
@@ -358,14 +438,14 @@ function buildFestivalLights(g) {
     head.rotation.y = Math.atan2(aim[0] - x, aim[2] - z); // 조명판이 비추는 쪽을 향하게
     spot('#ffffff', [x, base + 18.5, z], aim, 0.55);
   }
-  spot('#dfe8ff', [0, 13, -6], [0, 4, 30], 0.9);   // 무대 지붕에서 객석으로
+  spot('#dfe8ff', [0, 11, -6], [0, 4, 30], 0.9);   // 무대 천장 아래에서 객석으로
   spot('#fff1dc', [0, 14, 10], [0, 1.4, -8], 0.5);  // 객석 쪽에서 무대로
   // 전구 장식: 객석 맨 위 가림막과 지붕 아치를 따라
   const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe9b0' });
   const pts = [];
   for (let a = -PHI; a <= PHI; a += 1.4 / (RMAX + 1.4)) pts.push([Math.sin(a) * (RMAX + 1.4), NT * TH + 1.3, Math.cos(a) * (RMAX + 1.4)]);
   for (let a = -PHI; a <= PHI; a += 1.2 / R0) pts.push([Math.sin(a) * (R0 - 0.1), 1.05, Math.cos(a) * (R0 - 0.1)]);
-  for (const z of [-15, -10, -5]) for (let a = 0.05; a < Math.PI; a += 0.06) pts.push([Math.cos(a) * 16, 12.6 + Math.sin(a) * 16 * 0.2, z]);
+  for (let u = -1; u <= 1.001; u += 0.035) { const p = canopyPoint(u, 1); pts.push([p.x, p.y - 0.65, p.z]); } // 셸 천장 앞 가장자리
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 6, 5), bulbMat, pts.length);
   const m4 = new THREE.Matrix4();
   pts.forEach((p, i) => bulbs.setMatrixAt(i, m4.makeTranslation(p[0], p[1], p[2])));
