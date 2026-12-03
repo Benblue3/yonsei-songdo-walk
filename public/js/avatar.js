@@ -58,6 +58,50 @@ function jacketMaterials() {
   return jacketMats;
 }
 
+// 아카라카 응원 티셔츠: 파란 바탕, 등에 흰 독수리, 독수리 위에 흰 YONSEI (관중과 구분되게 흰 깃·소맷단)
+let teeMats = null;
+function akarakaTee() {
+  if (teeMats) return teeMats;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1748b8'; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 512, 10);                              // 흰 목둘레
+  g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('YONSEI', 256, 62);                          // 등판(u=0.5) 위쪽 글씨
+  // 흰 독수리 (날개를 편 실루엣)
+  g.beginPath(); g.ellipse(256, 150, 13, 34, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(256, 108, 11, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(256, 106); g.lineTo(272, 112); g.lineTo(258, 116); g.fill(); // 부리
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(256 + s * 8, 134);
+    g.lineTo(256 + s * 78, 96); g.lineTo(256 + s * 68, 118); g.lineTo(256 + s * 86, 120);
+    g.lineTo(256 + s * 62, 140); g.lineTo(256 + s * 74, 150); g.lineTo(256 + s * 12, 162); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.moveTo(244, 180); g.lineTo(268, 180); g.lineTo(280, 206); g.lineTo(232, 206); g.closePath(); g.fill(); // 꽁지
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  teeMats = {
+    body: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: '#1748b8', roughness: 0.85 }),
+  };
+  return teeMats;
+}
+// 장소에 따라 옷을 갈아입힌다 (null이면 원래 옷)
+export function setOutfit(a, outfit) {
+  if ((a.outfit || null) === (outfit || null)) return;
+  if (!a.baseMats) a.baseMats = { torso: a.torso.material, armL: a.armL.children[0].material, armR: a.armR.children[0].material };
+  if (outfit === 'akaraka') {
+    const t = akarakaTee();
+    a.torso.material = t.body;
+    a.armL.children[0].material = a.armR.children[0].material = t.sleeve;
+  } else {
+    a.torso.material = a.baseMats.torso;
+    a.armL.children[0].material = a.baseMats.armL;
+    a.armR.children[0].material = a.baseMats.armR;
+  }
+  a.outfit = outfit || null;
+}
+
 export function makeAvatar(color, opts = {}) {
   const jm = opts.jacket ? jacketMaterials() : null;
   const cloth = jm ? jm.body : new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.85 });
@@ -68,7 +112,8 @@ export function makeAvatar(color, opts = {}) {
   group.add(pose);
   pose.add(body);
 
-  body.add(mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.62, 12), cloth, 0, 1.13, 0));
+  const torso = mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.62, 12), cloth, 0, 1.13, 0);
+  body.add(torso);
   body.add(mesh(new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 1.63, 0));
   body.add(mesh(new THREE.SphereGeometry(0.215, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.65, -0.015));
   for (const s of [-1, 1]) body.add(mesh(new THREE.SphereGeometry(0.025, 6, 6), eyeMat, s * 0.07, 1.65, 0.185));
@@ -132,7 +177,7 @@ export function makeAvatar(color, opts = {}) {
   const legR = limb(0.11, HIP_Y, 0.78, 0.085, pants, pose);
   for (const l of [legL, legR]) l.add(mesh(new THREE.BoxGeometry(0.15, 0.08, 0.26), shoeMat, 0, -0.8, 0.04));
 
-  return { group, pose, body, backpack, armL, armR, legL, legR, phase: 0, amp: 0, hold: !!opts.books };
+  return { group, pose, body, torso, backpack, armL, armR, legL, legR, phase: 0, amp: 0, hold: !!opts.books, outfit: null, baseMats: null };
 }
 
 // pose: 0 서기/걷기, 1 앉기(엉덩이가 발 기준 0.45m 위), 2 눕기. eat: 0~1 먹는 동작 진행도

@@ -62,10 +62,10 @@ vec3 swayRot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v *
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
 #endif
-float swayA = uAmp * sin(uTime + aPhase);
+float swayA = uAmp * sin(uTime * 0.5 + aPhase); // 0.5배속
 mvPosition.xyz = aPivot + swayRot(mvPosition.xyz - aPivot, aAxis, swayA);
 // 무리마다 약 8초에 한 번, 1초쯤 제자리에서 통통 뛴다 (aJump로 시작 시점을 흩어 놓음)
-float jumping = step(0.88, fract(uTime * 0.04 + aJump));
+float jumping = step(aJump, 0.2) * step(0.88, fract(uTime * 0.04 + aJump * 5.0)); // 무리 5개 중 1개만 뛴다
 mvPosition.y += jumping * 0.32 * abs(sin(uTime * 2.0 + aPhase));
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`);
@@ -467,7 +467,7 @@ export function buildAkaraka(scene) {
   const W = 2 * (RMAX + 10);
   const local = (x, z) => ({ x: x - OX, z: z - OZ });
   return {
-    id: 'R5', name: '아카라카', where: '신촌 노천극장', exitTo: '101', camMax: 45, outdoor: true, h: 100,
+    id: 'R5', name: '아카라카', where: '신촌 노천극장', exitTo: '101', camMax: 45, outdoor: true, h: 100, outfit: 'akaraka',
     youtube: 'bnXrhfh12g0', crowd,
     ox: OX, oz: OZ, w: W, d: W, colliders: [], heights: [], seats: [],
     spawn: { x: OX, z: OZ + R1 + 2.5, yaw: 0 }, // 객석 맨 위 통로에서 무대를 내려다보며 시작

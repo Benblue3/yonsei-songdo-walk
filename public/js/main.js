@@ -3,7 +3,7 @@ import { buildCampus, pushOut, insideOBB, SPAWN, BUILDINGS, PATHS, ORIGIN, AXIS,
 import { createVoice } from './voice.js';
 import { buildInteriors } from './interiors.js';
 import { createEnvironment } from './environment.js';
-import { makeAvatar, animateAvatar, POSE } from './avatar.js';
+import { makeAvatar, animateAvatar, setOutfit, POSE } from './avatar.js';
 import { makeFood, FOOD_INFO } from './food.js';
 
 const $ = (id) => document.getElementById(id);
@@ -654,6 +654,7 @@ function stepPlayer(dt) {
   me.avatar.group.position.set(me.x, me.y, me.z);
   me.avatar.group.rotation.y = me.ry;
   me.avatar.backpack.visible = !!room?.bag;
+  setOutfit(me.avatar, room?.outfit); // 아카라카: 응원 티셔츠
   animateAvatar(me.avatar, dt, me.moving, run, me.pose, me.eatT);
 }
 
@@ -700,7 +701,9 @@ function tick() {
     o.ry = lerpAngle(o.ry, o.tr, k);
     o.avatar.group.position.set(o.x, o.y, o.z);
     o.avatar.group.rotation.y = o.ry;
-    o.avatar.backpack.visible = !!interiors.roomAt(o.x, o.z)?.bag;
+    const oRoom = interiors.roomAt(o.x, o.z);
+    o.avatar.backpack.visible = !!oRoom?.bag;
+    setOutfit(o.avatar, oRoom?.outfit);
     animateAvatar(o.avatar, dt, o.moving, false, o.pose);
   }
   // 실내 NPC
