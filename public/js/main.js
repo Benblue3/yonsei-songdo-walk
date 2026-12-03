@@ -79,7 +79,7 @@ const professors = interiors.rooms.filter((r) => r.professor).map((r) => {
 const campusNpcs = NPCS.map((n) => {
   const avatar = makeAvatar(n.look.cloth, n.look);
   avatar.group.scale.setScalar(n.scale);
-  avatar.group.position.set(n.x, 0, n.z);
+  avatar.group.position.set(n.x, n.y || 0, n.z);
   scene.add(avatar.group);
   return { ...n, avatar, ry: 0, tag: makeTag(n.name, 'npc') };
 });
@@ -90,7 +90,7 @@ function updateCampusNpc(n, dt, now) {
   if (me.avatar) cands.push([me.x, me.z, me.y]);
   for (const [x, z, y] of cands) {
     const d = Math.hypot(x - n.x, z - n.z);
-    if (d < bd && y < 3) { bd = d; best = [x, z]; }
+    if (d < bd && Math.abs(y - (n.y || 0)) < 3) { bd = d; best = [x, z]; }
   }
   if (best) n.ry = lerpAngle(n.ry, Math.atan2(best[0] - n.x, best[1] - n.z), 1 - Math.exp(-dt * 3));
   n.avatar.group.rotation.y = n.ry;
@@ -366,10 +366,12 @@ function teleport(t) {
     yaw = s.yaw; me.ry = s.yaw + Math.PI; pitch = 0.3;
     return;
   }
-  if (t.npc) { // NPC 앞 3m에서 NPC를 바라본다
+  if (t.npc) { // NPC 앞에서 NPC를 바라본다
     const n = t.npc;
-    me.x = n.x; me.z = n.z + 3; me.y = 0;
-    yaw = Math.atan2(0, 3); me.ry = Math.PI; pitch = 0.3; dist = Math.max(dist, 8);
+    const ap = n.approach || { x: n.x, z: n.z + 3 };
+    me.x = ap.x; me.z = ap.z; me.y = heightAt(ap.x, ap.z);
+    const dx = n.x - ap.x, dz = n.z - ap.z;
+    yaw = Math.atan2(-dx, -dz); me.ry = Math.atan2(dx, dz); pitch = 0.3; dist = Math.max(dist, 8);
     return;
   }
   if (t.roofY !== undefined) { // 옥상
@@ -707,7 +709,7 @@ function tick() {
   for (const p of professors) placeOverlay(p.tag.el, p.avatar.group.position.clone().setY(2.15), 40);
   for (const o of foods.values()) placeOverlay(o.tag.el, tmp.set(o.data.x, o.data.y + 0.45, o.data.z).clone(), 14);
   for (const l of campus.labels) placeOverlay(l.el, l.pos, place ? 0 : 230);
-  for (const n of campusNpcs) placeOverlay(n.tag.el, headPos.set(n.x, 2.2 * n.scale, n.z), 60);
+  for (const n of campusNpcs) placeOverlay(n.tag.el, headPos.set(n.x, (n.y || 0) + 2.2 * n.scale, n.z), 60);
 
   mmT += dt;
   if (mmT > 0.2 && me.avatar && !place) { mmT = 0; drawMinimap(); }

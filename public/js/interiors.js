@@ -2,6 +2,7 @@
 // 캠퍼스에서 멀리 떨어진 좌표(x ≥ 4000)에 지어서 바로가기로만 들어올 수 있다.
 // 벽·천장은 안쪽만 보이게 만들어 3인칭 카메라가 벽 밖에 있어도 실내가 보인다.
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { makeAvatar } from './avatar.js';
 
 const BASE_X = 4000, GAP = 100;
@@ -423,8 +424,28 @@ function buildDormRoom(scene) {
   wallPlane(g, 1.0, 2.1, 0, 1.05, -hD + 0.02, 0, std('#a8dcd4', { roughness: 0.3 })); // 안쪽에서만 보이는 문 (카메라를 가리지 않게)
   box(g, 0.04, 0.04, 0.16, 0.35, 1.0, -hD + 0.1, std('#888c90', { metalness: 0.7 }), false);
   for (const x of [-0.18, 0.02]) box(g, 0.1, 0.06, 0.26, x, 0.03, -hD + 0.6, std('#d9cdb6'), false);
-  box(g, 0.05, 2.1, 0.85, -hW + 0.03, 1.05, -hD + 0.75, std('#d8c3a1'), false);
-  box(g, 0.06, 2.2, 0.06, -hW + 0.04, 1.1, -hD + 0.3, wood, false);
+  // 현관 바로 앞 양옆 ─ 왼쪽 벽: 화장실 문 (내부는 없음)
+  const DZ = -2.75;
+  wallPlane(g, 0.85, 2.05, -hW + 0.02, 1.025, DZ, Math.PI / 2, std('#d8c3a1', { roughness: 0.6 }));
+  for (const dz of [-0.47, 0.47]) box(g, 0.05, 2.15, 0.07, -hW + 0.03, 1.075, DZ + dz, wood, false);
+  box(g, 0.05, 0.07, 1.01, -hW + 0.03, 2.12, DZ, wood, false);
+  box(g, 0.06, 0.03, 0.14, -hW + 0.07, 1.0, DZ + 0.3, silver, false);
+  const wcTex = canvasTex(128, 128, (c, w, h) => {
+    c.fillStyle = '#f4f2ec'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#4a5a6a'; c.font = 'bold 44px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('WC', 64, 66);
+  });
+  wallPlane(g, 0.18, 0.18, -hW + 0.03, 1.6, DZ, Math.PI / 2, new THREE.MeshBasicMaterial({ map: wcTex }));
+  // 오른쪽: 현관 타일 끝에 세운 짧은 칸막이 + 침대 쪽(+z)을 바라보는 상반신 거울 (실제로 비침)
+  const PZ = -3.35, PX = hW - 0.65;
+  box(g, 1.3, 2.4, 0.1, PX, 1.2, PZ, std('#e9e6df'), false);
+  addCol(room, PX, PZ, 0.65, 0.06);
+  const mirror = new Reflector(new THREE.PlaneGeometry(0.55, 0.8), { textureWidth: 512, textureHeight: 768, color: 0xc4ccd0, clipBias: 0.003 });
+  mirror.position.set(PX, 1.5, PZ + 0.056);
+  g.add(mirror);
+  for (const dy of [-0.415, 0.415]) box(g, 0.61, 0.03, 0.02, PX, 1.5 + dy, PZ + 0.06, white, false);
+  for (const dx of [-0.29, 0.29]) box(g, 0.03, 0.86, 0.02, PX + dx, 1.5, PZ + 0.06, white, false);
+  box(g, 0.5, 0.025, 0.12, PX, 1.03, PZ + 0.11, wood, false);           // 거울 아래 작은 선반
 
   // 매트리스 (육각 누빔 무늬)
   const mattressTex = canvasTex(128, 128, (c, w, h) => {

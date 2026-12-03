@@ -117,7 +117,13 @@ export const SPAWN = (() => {
   return { x: p.x, z: p.z, yaw: Math.atan2(p.x, p.z) }; // 도서관을 바라보게
 })();
 
-// NPC: 응통나무 (종합관·언기도·진리관C 사이), 열공하는 학생 (언기도 바로 앞, 서문 쪽)
+// 도서관(원점) 로컬 좌표 → 월드 (도서관은 캠퍼스 격자 32° 기울기). 팡세 안 NPC 위치용
+const libLocal = (lx, lz) => {
+  const a = (32 * Math.PI) / 180;
+  return { x: lx * Math.cos(a) - lz * Math.sin(a), z: lx * Math.sin(a) + lz * Math.cos(a) };
+};
+// NPC: 응통나무 (종합관·언기도·진리관C 사이), 열공하는 학생 (팡세, 의자 뒤 구석)
+// y: 서 있는 바닥 높이, approach: 바로가기로 갈 때 서는 자리
 export const NPCS = [
   {
     id: 'eungtong', name: '응통나무', where: '종합관 앞 광장', ...toW(544, 474), scale: 1.5,
@@ -132,7 +138,7 @@ export const NPCS = [
     ],
   },
   {
-    id: 'yeolgong', name: '열공하는 학생', where: '언기도 앞', ...toW(560, 414), scale: 1,
+    id: 'yeolgong', name: '열공하는 학생', where: '팡세 (언기도 4층)', ...libLocal(-27.3, 12.9), y: 12, scale: 1, approach: libLocal(-29.6, 10.4),
     // 청순한 스타일: 긴 생머리, 흰 블라우스, 긴 베이지 치마, 품에 안은 책
     look: { longHair: true, skirt: true, longSkirt: true, books: true, cloth: '#f8f6f1', skirtColor: '#d9c9b5' },
     lines: [
@@ -433,7 +439,7 @@ export function buildCampus(scene) {
     targets.push({ id: YEONDOL.id, name: '연돌', zone: 0, x: c.x, z: c.z, ang: A, hw: 5, hd: 0.7, flat: false });
   }
 
-  for (const n of NPCS) colliders.push({ x: n.x, z: n.z, hw: 0.5, hd: 0.5, c: 1, s: 0 });
+  for (const n of NPCS) colliders.push({ x: n.x, z: n.z, hw: 0.5, hd: 0.5, c: 1, s: 0, ...(n.y ? { minY: n.y - 1 } : {}) });
 
   // 벤치 (길가) → 가로등 → 나무
   const fields = BUILDINGS.filter((b) => b.kind).map((b) => { const c = toW(b.x, b.y); return makeOBB(c.x, c.z, b.w / 2 + 1, b.d / 2 + 1, b.a ?? A); });
