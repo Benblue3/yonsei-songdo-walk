@@ -36,9 +36,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
 #goBtn, .menuBtn { position: fixed; left: 12px; padding: 8px 12px; border: 0; border-radius: 9px; cursor: pointer;
   background: var(--navy); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
 #goBtn { top: 108px; }
-#playBtn { top: 146px; background: #7a3b6e; }
-#npcBtn { top: 184px; background: #2f6b4f; }
-.menuPanel { top: 226px; left: 12px; width: 240px; max-height: calc(100vh - 460px); min-height: 120px; overflow-y: auto; padding: 6px; }
+.menuPanel { top: 148px; left: 12px; width: 240px; max-height: calc(100vh - 380px); min-height: 120px; overflow-y: auto; padding: 6px; }
 .menuPanel .zone { font-size: 11.5px; font-weight: 700; color: #9fc0ff; padding: 8px 6px 3px; letter-spacing: 0.02em; }
 .menuPanel button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border: 0; border-radius: 6px;
   background: transparent; color: var(--text); font-family: inherit; font-size: 13.5px; cursor: pointer; }

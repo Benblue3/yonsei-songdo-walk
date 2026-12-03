@@ -117,10 +117,10 @@ export const SPAWN = (() => {
   return { x: p.x, z: p.z, yaw: Math.atan2(p.x, p.z) }; // 도서관을 바라보게
 })();
 
-// NPC: 응통나무 (종합관·언기도·진리관C 사이)
+// NPC: 응통나무 (종합관·언기도·진리관C 사이), 열공녀 (언기도 바로 앞, 서문 쪽)
 export const NPCS = [
   {
-    id: 'eungtong', name: '응통나무', ...toW(544, 474), scale: 1.5,
+    id: 'eungtong', name: '응통나무', where: '종합관 앞 광장', ...toW(544, 474), scale: 1.5,
     look: { longHair: true, skirt: true, guitar: true, cloth: '#e7d9c4', skirtColor: '#5b6f8f' },
     lines: [
       '안녕하세요 저는 응용통계학과에요!',
@@ -129,6 +129,18 @@ export const NPCS = [
       '아, 키요? 다들 물어보시더라고요...',
       '기타 가방이 좀 무겁네요...',
       '통계 과제가 아직 남았는데...',
+    ],
+  },
+  {
+    id: 'yeolgong', name: '열공녀', where: '언기도 앞', ...toW(560, 414), scale: 1,
+    // 청순한 스타일: 긴 생머리, 흰 블라우스, 긴 베이지 치마, 품에 안은 책
+    look: { longHair: true, skirt: true, longSkirt: true, books: true, cloth: '#f8f6f1', skirtColor: '#d9c9b5' },
+    lines: [
+      '이쯤되면 우유 배달이 올텐데...',
+      '오늘도 열심히 공부해야징',
+      '벌써 기말고사네ㅠㅠ',
+      '언기도 5층 자리 남았으려나...',
+      '열람실 마감이 12시니까 아직 괜찮아!',
     ],
   },
 ];

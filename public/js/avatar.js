@@ -104,8 +104,9 @@ export function makeAvatar(color, opts = {}) {
     body.add(mesh(new THREE.BoxGeometry(0.3, 0.07, 0.08), hairMat, 0, 1.78, 0.14)); // 앞머리
   }
   if (opts.skirt) {
-    const skirt = mesh(new THREE.CylinderGeometry(0.22, 0.36, 0.42, 16, 1, true),
-      new THREE.MeshStandardMaterial({ color: opts.skirtColor || '#5b6f8f', roughness: 0.85, side: THREE.DoubleSide }), 0, 0.68, 0);
+    const long = !!opts.longSkirt; // 발목까지 오는 긴 치마
+    const skirt = mesh(new THREE.CylinderGeometry(0.22, long ? 0.34 : 0.36, long ? 0.66 : 0.42, 16, 1, true),
+      new THREE.MeshStandardMaterial({ color: opts.skirtColor || '#5b6f8f', roughness: 0.85, side: THREE.DoubleSide }), 0, long ? 0.56 : 0.68, 0);
     pose.add(skirt);
   }
   if (opts.guitar) {
@@ -119,11 +120,19 @@ export function makeAvatar(color, opts = {}) {
     for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.05, 0.5, 0.03), strapMat, s * 0.13, 1.18, 0.2));
   }
 
+  if (opts.books) { // 품에 안은 책 두 권
+    const books = new THREE.Group();
+    books.position.set(0, 1.02, 0.3); books.rotation.x = -0.25;
+    books.add(mesh(new THREE.BoxGeometry(0.27, 0.035, 0.2), new THREE.MeshStandardMaterial({ color: '#2f4f7f' }), 0, 0, 0));
+    books.add(mesh(new THREE.BoxGeometry(0.24, 0.03, 0.18), new THREE.MeshStandardMaterial({ color: '#b5524a' }), 0.01, 0.033, 0));
+    body.add(books);
+  }
+
   const legL = limb(-0.11, HIP_Y, 0.78, 0.085, pants, pose);
   const legR = limb(0.11, HIP_Y, 0.78, 0.085, pants, pose);
   for (const l of [legL, legR]) l.add(mesh(new THREE.BoxGeometry(0.15, 0.08, 0.26), shoeMat, 0, -0.8, 0.04));
 
-  return { group, pose, body, backpack, armL, armR, legL, legR, phase: 0, amp: 0 };
+  return { group, pose, body, backpack, armL, armR, legL, legR, phase: 0, amp: 0, hold: !!opts.books };
 }
 
 // pose: 0 서기/걷기, 1 앉기(엉덩이가 발 기준 0.45m 위), 2 눕기. eat: 0~1 먹는 동작 진행도
@@ -152,6 +161,10 @@ export function animateAvatar(a, dt, moving, run, pose = 0, eat = 0) {
     a.armL.rotation.x = -s * 0.8;
     a.armR.rotation.x = s * 0.8;
     a.body.position.y = Math.abs(Math.cos(a.phase)) * 0.04 * a.amp;
+  }
+  if (a.hold && pose === 0) { // 책을 품에 안은 팔
+    a.armL.rotation.x = a.armR.rotation.x = -0.8;
+    a.armL.rotation.z = 0.45; a.armR.rotation.z = -0.45;
   }
   if (eat > 0) a.armR.rotation.x = -2.5 * Math.sin(eat * Math.PI); // 음식을 입으로
 }

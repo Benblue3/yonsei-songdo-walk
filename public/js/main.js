@@ -302,9 +302,24 @@ function renderActions() {
   }
 }
 
-// ---------- 바로가기 (건물·실내 공간 지정 이동) ----------
+// ---------- 바로가기 (실내 공간 · 놀러가기 · NPC · 건물) ----------
 const goPanel = $('goPanel');
 const ZONES = ['0구역 · 문', '1구역 · 도서관', '2구역 · 운동장', '3구역 · 자유관·1학사', '4구역 · 진리관·2학사', '5구역 · 종합관 일대', '🚪 실내 공간 (바로가기로만 입장)'];
+function goHeader(text) {
+  const h = document.createElement('div');
+  h.className = 'zone';
+  h.textContent = text;
+  goPanel.appendChild(h);
+}
+function goItem(num, name, onClick) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  const n = document.createElement('span'); n.className = 'num'; n.textContent = num;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+  btn.append(n, nm);
+  btn.addEventListener('click', () => onClick(btn));
+  goPanel.appendChild(btn);
+}
 {
   const targets = campus.targets
     .concat(interiors.rooms.map((r) => ({ id: r.id, name: `${r.name}`, sub: r.where, zone: 6, room: r })))
@@ -314,25 +329,25 @@ const ZONES = ['0구역 · 문', '1구역 · 도서관', '2구역 · 운동장',
     if (!byZone.has(t.zone)) byZone.set(t.zone, []);
     byZone.get(t.zone).push(t);
   }
-  for (const z of [6, 0, 1, 2, 3, 4, 5]) {
-    if (!byZone.has(z)) continue;
-    const h = document.createElement('div');
-    h.className = 'zone';
-    h.textContent = ZONES[z];
-    goPanel.appendChild(h);
+  const addZone = (z) => {
+    if (!byZone.has(z)) return;
+    goHeader(ZONES[z]);
     const list = z === 6 ? byZone.get(z) : byZone.get(z).sort((a, b) => a.id.localeCompare(b.id));
     for (const t of list) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const num = document.createElement('span'); num.className = 'num';
-      num.textContent = t.room ? '' : t.id === 'YD' ? '' : t.id;
-      const nm = document.createElement('span'); nm.className = 'nm';
-      nm.textContent = t.sub ? `${t.name} · ${t.sub}` : t.name;
-      btn.append(num, nm);
-      btn.addEventListener('click', () => { teleport(t); toggleGo(false); });
-      goPanel.appendChild(btn);
+      goItem(t.room || t.id === 'YD' ? '' : t.id, t.sub ? `${t.name} · ${t.sub}` : t.name, () => { teleport(t); toggleGo(false); });
     }
-  }
+  };
+  addZone(6);
+  // 놀러가기: 아직 기능 없음 (눌러도 변화 없음, 다음 업데이트에서 기능을 붙일 자리)
+  goHeader('🎉 놀러가기');
+  for (const name of ['아카라카', '연고전', '가르텐비어', '다모토리', '미팅']) goItem('', name, (btn) => btn.blur());
+  // NPC: 누르면 그 NPC 앞으로 이동
+  goHeader('🧑‍🤝‍🧑 NPC');
+  for (const n of campusNpcs) goItem('', `${n.name} · ${n.where}`, () => { teleport({ npc: n }); toggleGo(false); });
+  for (const z of [0, 1, 2, 3, 4, 5]) addZone(z);
+}
+function closeMenus() {
+  goPanel.hidden = orderPanel.hidden = true;
 }
 function toggleGo(force) {
   const show = force === undefined ? goPanel.hidden : force;
@@ -340,29 +355,6 @@ function toggleGo(force) {
   goPanel.hidden = !show;
 }
 $('goBtn').addEventListener('click', () => { toggleGo(); $('goBtn').blur(); });
-
-// ---------- 놀러가기 (아직 기능 없음: 버튼만) / NPC ----------
-const playPanel = $('playPanel'), npcPanel = $('npcPanel');
-for (const name of ['아카라카', '연고전', '가르텐비어', '다모토리', '미팅']) {
-  const b = document.createElement('button'); b.type = 'button';
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
-  b.append(nm);
-  b.addEventListener('click', () => b.blur()); // 다음 업데이트에서 기능을 붙일 자리
-  playPanel.appendChild(b);
-}
-for (const n of campusNpcs) {
-  const b = document.createElement('button'); b.type = 'button';
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.name;
-  b.append(nm);
-  b.addEventListener('click', () => { teleport({ npc: n }); closeMenus(); });
-  npcPanel.appendChild(b);
-}
-function closeMenus() {
-  goPanel.hidden = playPanel.hidden = npcPanel.hidden = orderPanel.hidden = true;
-}
-for (const [btn, panel] of [['playBtn', playPanel], ['npcBtn', npcPanel]]) {
-  $(btn).addEventListener('click', () => { const show = panel.hidden; closeMenus(); panel.hidden = !show; $(btn).blur(); });
-}
 
 function teleport(t) {
   if (!t) return;
