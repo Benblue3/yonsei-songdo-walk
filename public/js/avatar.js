@@ -132,11 +132,21 @@ export function setOutfit(a, outfit) {
   if (outfit === 'akaraka') {
     const t = akarakaTee();
     a.torso.material = t.body;
-    a.armL.children[0].material = a.armR.children[0].material = t.sleeve;
+    // 반팔: 팔은 피부색, 어깨 쪽에만 짧은 파란 소매
+    a.armL.children[0].material = a.armR.children[0].material = skin;
+    if (!a.shortSleeves) {
+      a.shortSleeves = [a.armL, a.armR].map((arm) => {
+        const sl = mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.24, 10), t.sleeve, 0, -0.1, 0);
+        arm.add(sl);
+        return sl;
+      });
+    }
+    for (const sl of a.shortSleeves) sl.visible = true;
   } else {
     a.torso.material = a.baseMats.torso;
     a.armL.children[0].material = a.baseMats.armL;
     a.armR.children[0].material = a.baseMats.armR;
+    if (a.shortSleeves) for (const sl of a.shortSleeves) sl.visible = false;
   }
   a.outfit = outfit || null;
 }
