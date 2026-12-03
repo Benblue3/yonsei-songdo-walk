@@ -423,6 +423,7 @@ volIn.addEventListener('change', () => { try { localStorage.setItem('ysw-vol', v
 try { const v = localStorage.getItem('ysw-vol'); if (v !== null) { volIn.value = v; voice.setVolume(v / 100); } } catch {}
 renderVoice();
 let voiceT = 0;
+let libXray = false; // 팡세 의자에 앉아 언기도 외벽이 반투명한 상태
 
 function addChat(m) {
   const line = document.createElement('div');
@@ -690,6 +691,7 @@ function tick() {
   // 3인칭 카메라 (실내에서는 가까이)
   // 팡세 의자에 앉으면 1인칭: 의자 안 눈높이에서 창밖을 본다
   const fp = !!me.seat?.view;
+  if (fp !== libXray) { libXray = fp; campus.setLibraryXray(fp); }
   if (me.avatar) me.avatar.group.visible = !fp;
   const d = fp ? 0.05 : place ? Math.min(dist, place.camMax) : dist;
   const ty = me.y + (fp ? 1.3 : me.pose === POSE.LIE ? 0.6 : 1.5);

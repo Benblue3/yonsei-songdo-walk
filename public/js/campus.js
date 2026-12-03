@@ -389,7 +389,7 @@ export function buildCampus(scene) {
         g.add(par);
       }
       if (b.id === '506') addSteeple(g, b);
-      if (b.id === '101') pensee = addLibraryDetails(g, b, colliders, c, ang, benches, heights);
+      if (b.id === '101') { LIB_XRAY.push(side, roof); pensee = addLibraryDetails(g, b, colliders, c, ang, benches, heights); }
       const bo = makeOBB(c.x, c.z, b.w / 2, b.d / 2, ang);
       if (b.rooftop) bo.maxY = b.h - 0.5;              // 옥상 위에서는 건물 벽에 막히지 않음
       if (b.id === '101') bo.maxY = PENSEE_FLOOR - 1;  // 4층 팡세 안에서는 건물 벽에 막히지 않음
@@ -467,6 +467,17 @@ export function buildCampus(scene) {
       let h = 0;
       for (const o of heights) if (o.top > h && insideOBB(o, x, z)) h = o.top;
       return h;
+    },
+    // 팡세 의자에 앉으면 언기도 외벽(루버·유리 박스·틀·벽면)을 반투명하게
+    setLibraryXray(on) {
+      for (const m of LIB_XRAY) {
+        if (m.userData.base === undefined) m.userData.base = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+        const b = m.userData.base;
+        m.transparent = on || b.transparent;
+        m.opacity = on ? Math.min(b.opacity, 0.15) : b.opacity;
+        m.depthWrite = on ? false : b.depthWrite;
+        m.needsUpdate = true;
+      }
     },
     setNight(f) {
       for (const m of nightMats) m.emissiveIntensity = f * 0.9;
@@ -686,6 +697,7 @@ function addSteeple(g, b) {
 function addLibraryDetails(g, b, colliders, center, ang, benches, heights) {
   // 세로 루버 (4면 둘레, 1.6m 간격)
   const finMat = new THREE.MeshStandardMaterial({ color: '#7b8087', roughness: 0.6, metalness: 0.05 });
+  LIB_XRAY.push(finMat);
   const finGeo = new THREE.BoxGeometry(0.22, b.h - 2, 0.9);
   const fins = [];
   for (let x = -b.w / 2 + 0.8; x < b.w / 2; x += 1.6) { fins.push([x, -b.d / 2 - 0.45, Math.PI / 2], [x, b.d / 2 + 0.45, Math.PI / 2]); }
@@ -700,6 +712,7 @@ function addLibraryDetails(g, b, colliders, center, ang, benches, heights) {
   const fx0 = -b.w / 2;
   const boxMat = new THREE.MeshStandardMaterial({ color: '#9fb6c8', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
   const frameMat = new THREE.MeshStandardMaterial({ color: '#d8dadc', roughness: 0.5 });
+  LIB_XRAY.push(boxMat, frameMat);
   const gb = new THREE.Mesh(new THREE.BoxGeometry(3, 16, 22), boxMat);
   gb.position.set(fx0 - 1.6, b.h - 12, 0); // 4층 팡세 눈높이를 가리지 않게 조금 위로
   g.add(gb);
@@ -806,6 +819,7 @@ function buildRooftop(g, b, c, ang, colliders, heights, benches) {
 // ── 팡세: 언더우드기념도서관 4층 창가의 계란형 사색 소파 ──
 // 도서관 건물 안(정면 유리 쪽)에 실제 높이로 지어서, 앉으면 창밖으로 보행축과 서문이 보인다.
 const PENSEE_FLOOR = 12;
+const LIB_XRAY = []; // 팡세 의자에 앉으면 반투명해지는 언기도 외벽 재질
 function makePod(num) {
   const g = new THREE.Group();
   const R = 0.85, CY = 0.95, HOLE = 0.85;
@@ -894,19 +908,20 @@ function buildPensee(g, b, colliders, center, ang, benches, heights) {
   for (const [x, z, hx, hz] of [[X0 - 0.05, 0, 0.1, ZH], [X1, 0, 0.12, ZH], [mid, -ZH, len / 2, 0.12], [mid, ZH, len / 2, 0.12]]) {
     const p = local2world(center, ang, x, z); const o = makeOBB(p.x, p.z, hx, hz, ang); o.minY = FL - 1; colliders.push(o);
   }
-  // 계란형 의자 5개: 창(서문 쪽 보행축)을 바라봄
+  // 계란형 의자 5개: 창(서문 쪽 보행축)을 바라봄. 창과 의자 사이에 서서 의자 안쪽을 볼 수 있게 창에서 3.4m 뒤에 둔다
+  const POD_X = 3.4;
   const facing = worldYaw(ang, -1, 0);
   [-8, -4, 0, 4, 8].forEach((z, i) => {
     const pod = makePod(i + 1);
-    pod.position.set(X0 + 2.0, FL, z); pod.rotation.y = -Math.PI / 2; // 로컬 +z(구멍) → -x(창)
+    pod.position.set(X0 + POD_X, FL, z); pod.rotation.y = -Math.PI / 2; // 로컬 +z(구멍) → -x(창)
     g.add(pod);
-    const p = local2world(center, ang, X0 + 2.0 - 0.08, z);
+    const p = local2world(center, ang, X0 + POD_X - 0.08, z);
     benches.push({ x: p.x, z: p.z, ry: facing, seatY: FL + 0.54, pod: true, view: true });
-    const pc = local2world(center, ang, X0 + 2.0, z);
+    const pc = local2world(center, ang, X0 + POD_X, z);
     const o = makeOBB(pc.x, pc.z, 0.8, 0.8, ang); o.minY = FL - 1; colliders.push(o);
   });
   for (const z of [-6, -2, 2, 6]) {
-    const st = whiteStool(); st.position.set(X0 + 1.4, FL, z); st.rotation.y = Math.PI / 2; g.add(st);
+    const st = whiteStool(); st.position.set(X0 + POD_X - 0.6, FL, z); st.rotation.y = Math.PI / 2; g.add(st);
   }
   const sp = local2world(center, ang, X1 - 2, 0);
   const area = makeOBB(local2world(center, ang, mid, 0).x, local2world(center, ang, mid, 0).z, len / 2, ZH, ang);
