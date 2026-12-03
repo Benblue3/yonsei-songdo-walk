@@ -419,33 +419,51 @@ function buildDormRoom(scene) {
   const silver = std('#c3c7cc', { metalness: 0.7, roughness: 0.3 });
 
   // 현관: 타일, 민트색 문, 신발, 왼쪽 화장실 문
-  const tile = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), std('#dcd7cb'));
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.9), std('#dcd7cb'));
   tile.rotation.x = -Math.PI / 2; tile.position.set(0, 0.005, -hD + 0.45); g.add(tile);
   wallPlane(g, 1.0, 2.1, 0, 1.05, -hD + 0.02, 0, std('#a8dcd4', { roughness: 0.3 })); // 안쪽에서만 보이는 문 (카메라를 가리지 않게)
   box(g, 0.04, 0.04, 0.16, 0.35, 1.0, -hD + 0.1, std('#888c90', { metalness: 0.7 }), false);
   for (const x of [-0.18, 0.02]) box(g, 0.1, 0.06, 0.26, x, 0.03, -hD + 0.6, std('#d9cdb6'), false);
-  // 현관 바로 앞 양옆 ─ 왼쪽 벽: 화장실 문 (내부는 없음)
-  const DZ = -2.75;
-  wallPlane(g, 0.85, 2.05, -hW + 0.02, 1.025, DZ, Math.PI / 2, std('#d8c3a1', { roughness: 0.6 }));
-  for (const dz of [-0.47, 0.47]) box(g, 0.05, 2.15, 0.07, -hW + 0.03, 1.075, DZ + dz, wood, false);
-  box(g, 0.05, 0.07, 1.01, -hW + 0.03, 2.12, DZ, wood, false);
-  box(g, 0.06, 0.03, 0.14, -hW + 0.07, 1.0, DZ + 0.3, silver, false);
+  // 현관 앞 양옆에 침대와 같은 폭(BW)의 공간: 왼쪽 = 화장실(내부 없음), 오른쪽 = 거울이 있는 작은 공간
+  // 두 공간의 안쪽 벽은 침대 안쪽 라인(x = ±(hW - BW))에 맞춘다
+  const EZ0 = -hD, EZ1 = -1.75, EZC = (EZ0 + EZ1) / 2, ED = EZ1 - EZ0; // 현관 쪽 구간 (침대 앞까지)
+  const IX = hW - 1.5;                                                   // 침대 안쪽 라인 |x|
+  const partMat = std('#dcd8d1');
+  // 왼쪽: 화장실 덩어리 + 침대 안쪽 라인 벽에 난 문
+  box(g, hW - IX, H - 0.01, ED, -(hW + IX) / 2, (H - 0.01) / 2, EZC, partMat, false);
+  addCol(room, -(hW + IX) / 2, EZC, (hW - IX) / 2, ED / 2);
+  const DZ = EZC + 0.15;
+  wallPlane(g, 0.85, 2.05, -IX + 0.01, 1.025, DZ, Math.PI / 2, std('#d8c3a1', { roughness: 0.6 }));
+  for (const dz of [-0.47, 0.47]) box(g, 0.05, 2.15, 0.07, -IX + 0.02, 1.075, DZ + dz, wood, false);
+  box(g, 0.05, 0.07, 1.01, -IX + 0.02, 2.12, DZ, wood, false);
+  box(g, 0.06, 0.03, 0.14, -IX + 0.06, 1.0, DZ + 0.3, silver, false);
   const wcTex = canvasTex(128, 128, (c, w, h) => {
     c.fillStyle = '#f4f2ec'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#4a5a6a'; c.font = 'bold 44px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('WC', 64, 66);
   });
-  wallPlane(g, 0.18, 0.18, -hW + 0.03, 1.6, DZ, Math.PI / 2, new THREE.MeshBasicMaterial({ map: wcTex }));
-  // 오른쪽: 현관 타일 끝에 세운 짧은 칸막이 + 침대 쪽(+z)을 바라보는 상반신 거울 (실제로 비침)
-  const PZ = -3.35, PX = hW - 0.65;
-  box(g, 1.3, 2.4, 0.1, PX, 1.2, PZ, std('#e9e6df'), false);
-  addCol(room, PX, PZ, 0.65, 0.06);
+  wallPlane(g, 0.18, 0.18, -IX + 0.02, 1.6, DZ, Math.PI / 2, new THREE.MeshBasicMaterial({ map: wcTex }));
+  // 오른쪽: 침대 안쪽 라인 벽에 문틀만 있는 입구 → 안쪽(방 바깥 벽)에 상반신 거울
+  const OZ = EZC + 0.15, OW = 0.9;                        // 입구 중심·폭
+  const segs = [[EZ0, OZ - OW / 2], [OZ + OW / 2, EZ1]];
+  for (const [z0, z1] of segs) {
+    box(g, 0.1, H - 0.01, z1 - z0, IX, (H - 0.01) / 2, (z0 + z1) / 2, partMat, false);
+    addCol(room, IX, (z0 + z1) / 2, 0.06, (z1 - z0) / 2);
+  }
+  box(g, 0.1, H - 2.12, OW, IX, (H + 2.1) / 2, OZ, partMat, false);   // 입구 위 벽
+  for (const dz of [-OW / 2, OW / 2]) box(g, 0.14, 2.12, 0.05, IX, 1.06, OZ + dz, wood, false);
+  box(g, 0.14, 0.05, OW + 0.05, IX, 2.12, OZ, wood, false);
+  box(g, hW - IX, H - 0.01, 0.1, (hW + IX) / 2, (H - 0.01) / 2, EZ1 - 0.05, partMat, false); // 침대 쪽 뒷벽
+  addCol(room, (hW + IX) / 2, EZ1 - 0.05, (hW - IX) / 2, 0.06);
+  const MZ = OZ;
   const mirror = new Reflector(new THREE.PlaneGeometry(0.55, 0.8), { textureWidth: 512, textureHeight: 768, color: 0xc4ccd0, clipBias: 0.003 });
-  mirror.position.set(PX, 1.5, PZ + 0.056);
+  mirror.position.set(hW - 0.02, 1.5, MZ); mirror.rotation.y = -Math.PI / 2;  // 방 바깥 벽에서 공간 안쪽(-x)을 바라봄
   g.add(mirror);
-  for (const dy of [-0.415, 0.415]) box(g, 0.61, 0.03, 0.02, PX, 1.5 + dy, PZ + 0.06, white, false);
-  for (const dx of [-0.29, 0.29]) box(g, 0.03, 0.86, 0.02, PX + dx, 1.5, PZ + 0.06, white, false);
-  box(g, 0.5, 0.025, 0.12, PX, 1.03, PZ + 0.11, wood, false);           // 거울 아래 작은 선반
+  for (const dy of [-0.415, 0.415]) box(g, 0.02, 0.03, 0.61, hW - 0.03, 1.5 + dy, MZ, white, false);
+  for (const dz of [-0.29, 0.29]) box(g, 0.02, 0.86, 0.03, hW - 0.03, 1.5, MZ + dz, white, false);
+  box(g, 0.12, 0.025, 0.5, hW - 0.07, 1.03, MZ, wood, false);           // 거울 아래 작은 선반
+  const nookLight = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), glow('#fffaf0'));
+  nookLight.rotation.x = Math.PI / 2; nookLight.position.set((hW + IX) / 2, H - 0.01, EZC); g.add(nookLight);
 
   // 매트리스 (육각 누빔 무늬)
   const mattressTex = canvasTex(128, 128, (c, w, h) => {
