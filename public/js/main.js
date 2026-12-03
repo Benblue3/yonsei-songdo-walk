@@ -322,7 +322,7 @@ function goItem(num, name, onClick) {
 }
 {
   const targets = campus.targets
-    .concat(interiors.rooms.map((r) => ({ id: r.id, name: `${r.name}`, sub: r.where, zone: 6, room: r })))
+    .concat(interiors.rooms.filter((r) => !r.outdoor).map((r) => ({ id: r.id, name: `${r.name}`, sub: r.where, zone: 6, room: r })))
     .concat([{ id: 'PENSEE', name: campus.pensee.name, sub: campus.pensee.where, zone: 6, room: campus.pensee }]);
   const byZone = new Map();
   for (const t of targets) {
@@ -340,7 +340,12 @@ function goItem(num, name, onClick) {
   addZone(6);
   // 놀러가기: 아직 기능 없음 (눌러도 변화 없음, 다음 업데이트에서 기능을 붙일 자리)
   goHeader('🎉 놀러가기');
-  for (const name of ['아카라카', '연고전', '가르텐비어', '다모토리', '미팅']) goItem('', name, (btn) => btn.blur());
+  // 공간이 만들어진 항목만 이동, 나머지는 아직 변화 없음
+  const playRooms = Object.fromEntries(interiors.rooms.filter((r) => r.outdoor).map((r) => [r.name, r]));
+  for (const name of ['아카라카', '연고전', '가르텐비어', '다모토리', '미팅']) {
+    const r = playRooms[name];
+    goItem('', r ? `${name} · ${r.where}` : name, r ? () => { teleport({ room: r }); toggleGo(false); } : (btn) => btn.blur());
+  }
   // NPC: 누르면 그 NPC 앞으로 이동
   goHeader('🧑‍🤝‍🧑 NPC');
   for (const n of campusNpcs) goItem('', `${n.name} · ${n.where}`, () => { teleport({ npc: n }); toggleGo(false); });
@@ -561,7 +566,25 @@ function drawMinimap() {
 
 // 실내 출입 시 HUD 전환
 function onRoomChange() {
-  env.setIndoor(!!room);
+  env.setIndoor(!!room && !room.outdoor); // 아카라카는 야외라 실제 하늘·날씨
+  // 아카라카: 유튜브 공식 플레이어로 배경음악 재생 (들어오면 재생, 나가면 정지)
+  const music = $('music'), wrap = $('ytWrap');
+  if (room?.youtube) {
+    if (music.dataset.video !== room.youtube) {
+      wrap.textContent = '';
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube.com/embed/${room.youtube}?autoplay=1&loop=1&playlist=${room.youtube}&playsinline=1&rel=0`;
+      f.allow = 'autoplay; encrypted-media; picture-in-picture';
+      f.title = '아카라카 배경음악';
+      wrap.appendChild(f);
+      music.dataset.video = room.youtube;
+    }
+    music.hidden = false;
+  } else if (music.dataset.video) {
+    wrap.textContent = '';
+    delete music.dataset.video;
+    music.hidden = true;
+  }
   $('minimap').hidden = !!place;
   const chip = $('roomChip');
   chip.hidden = !place;
@@ -616,6 +639,7 @@ function stepPlayer(dt) {
       const p = pushOut(o, me.x, me.z, place ? 0.3 : 0.45);
       if (p) { me.x = p.x; me.z = p.z; }
     }
+    if (place?.clamp) { const c = place.clamp(me.x, me.z); me.x = c.x; me.z = c.z; } // 공연장 경계
     if (me.x < 3000) {
       me.x = Math.max(-BOUND, Math.min(BOUND, me.x));
       me.z = Math.max(-BOUND, Math.min(BOUND, me.z));

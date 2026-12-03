@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { makeAvatar } from './avatar.js';
+import { buildAkaraka } from './akaraka.js';
 
 const BASE_X = 4000, GAP = 100;
 
@@ -593,7 +594,7 @@ function buildDormRoom(scene) {
 }
 
 export function buildInteriors(scene) {
-  const rooms = [buildChickenStairs(scene), buildLectureRoom(scene), buildSeminarRoom(scene), buildDormRoom(scene)];
+  const rooms = [buildChickenStairs(scene), buildLectureRoom(scene), buildSeminarRoom(scene), buildDormRoom(scene), buildAkaraka(scene)];
   const colliders = rooms.flatMap((r) => r.colliders);
   const heights = rooms.flatMap((r) => r.heights);
   const seats = rooms.flatMap((r) => r.seats);
@@ -606,6 +607,7 @@ export function buildInteriors(scene) {
     heightAt(x, z) {
       let h = 0;
       for (const o of heights) if (Math.abs(x - o.x) <= o.hw && Math.abs(z - o.z) <= o.hd && o.top > h) h = o.top;
+      for (const r of rooms) if (r.heightFn && Math.abs(x - r.ox) < r.w / 2 && Math.abs(z - r.oz) < r.d / 2) h = Math.max(h, r.heightFn(x, z));
       return h;
     },
     update(dt, now) {

@@ -68,6 +68,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
 #orderPanel button b { display: block; font-size: 15px; }
 #orderPanel button span { font-size: 12.5px; color: #5a6272; }
 #orderPanel .close { text-align: center; background: #eeebe4; border: 0; margin: 4px 0 0; }
+#music { top: 90px; right: 12px; padding: 8px; }
+#music .ttl { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; }
+#ytWrap iframe { display: block; width: min(356px, calc(100vw - 48px)); height: 200px; border: 0; border-radius: 8px; }
 #roomChip { top: 48px; right: 12px; font-size: 13px; font-weight: 600; padding: 8px 12px; }
 .tag.prof .bubble { display: block; max-width: 260px; }
 .tag.prof .nm { background: #1f3a6e; }

@@ -58,7 +58,7 @@ io.on('connection', (socket) => {
   socket.on('move', (d) => {
     const p = players.get(socket.id);
     if (!p || !d) return;
-    p.x = num(d.x, 6000);
+    p.x = num(d.x, 10000);
     p.y = num(d.y, 20);
     p.z = num(d.z, 2000);
     p.ry = num(d.ry, 100);
@@ -95,7 +95,7 @@ io.on('connection', (socket) => {
       socket.emit('notice', '음식이 너무 많아요. 먼저 드시고 주문해 주세요!');
       return;
     }
-    const spot = { x: num(d.x, 6000), y: num(d.y, 20), z: num(d.z, 2000), ry: num(d.ry, 100) };
+    const spot = { x: num(d.x, 10000), y: num(d.y, 20), z: num(d.z, 2000), ry: num(d.ry, 100) };
     pending.set(p.id, (pending.get(p.id) || 0) + 1);
     pushChat({ system: true, text: `🛵 ${p.name} 님이 ${info.name}을 주문했어요. 배달 중…` });
     setTimeout(() => {
