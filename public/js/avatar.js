@@ -11,6 +11,14 @@ const bagMat = new THREE.MeshStandardMaterial({ color: '#243b63', roughness: 0.8
 const strapMat = new THREE.MeshStandardMaterial({ color: '#1a1d22', roughness: 0.8 });
 
 export const HIP_Y = 0.83;
+
+// 등판 독수리: 보내주신 학과 점퍼 사진에서 독수리만 잘라 흰색으로 만든 이미지
+const eagleImg = new Image();
+eagleImg.src = 'img/eagle.png';
+function withEagle(draw) {
+  if (eagleImg.complete && eagleImg.naturalWidth) draw();
+  else eagleImg.addEventListener('load', draw, { once: true });
+}
 export const POSE = { STAND: 0, SIT: 1, LIE: 2 };
 
 function mesh(geo, mat, x, y, z) {
@@ -38,18 +46,11 @@ function jacketMaterials() {
     g.save(); g.translate(256 + Math.sin(t) * 150, 150 - Math.cos(t) * 100); g.rotate(t);
     g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0); g.restore();
   });
-  // 독수리 (단순화한 실루엣)
-  g.beginPath(); g.ellipse(256, 140, 10, 26, 0, 0, Math.PI * 2); g.fill();
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(256 + s * 6, 128);
-    g.lineTo(256 + s * 60, 96); g.lineTo(256 + s * 52, 116); g.lineTo(256 + s * 66, 118);
-    g.lineTo(256 + s * 46, 134); g.lineTo(256 + s * 56, 142); g.lineTo(256 + s * 10, 150); g.closePath(); g.fill();
-  }
-  g.beginPath(); g.arc(256, 110, 8, 0, Math.PI * 2); g.fill();
   g.font = 'bold 13px Georgia, serif'; g.fillText('ENGINEERING', 256, 196);
   // 왼쪽 가슴 Y 패치
   g.font = 'bold 26px Georgia, serif'; g.fillText('Y', 470, 100);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  withEagle(() => { g.drawImage(eagleImg, 256 - 62, 82, 124, 94); tex.needsUpdate = true; }); // 사진 속 독수리
   jacketMats = {
     body: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
     sleeve: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.45, metalness: 0.1 }),
@@ -59,45 +60,8 @@ function jacketMaterials() {
   return jacketMats;
 }
 
-// 아카라카 응원 티셔츠: 로열 블루 바탕, 등에 아치형 흰 YONSEI(파란 테두리)와 날개를 치켜든 흰 독수리
+// 아카라카 응원 티셔츠: 로열 블루 바탕, 등에 아치형 흰 YONSEI(파란 테두리)와 사진 속 흰 독수리
 let teeMats = null;
-function drawEagle(g, cx, cy) {
-  g.fillStyle = '#ffffff';
-  g.strokeStyle = '#1748b8'; g.lineWidth = 1.6;
-  // 날개: V자로 치켜든 깃털 다발 (왼쪽 날개가 더 높이, 끝이 위를 향함)
-  for (const s of [-1, 1]) {
-    const bx = cx + s * 6, by = cy + 4;
-    for (let k = 0; k < 7; k++) {
-      const ang = s > 0 ? 40 + k * 7 : 140 - k * 7;          // 바깥(낮은 각)에서 위(높은 각)로 부채꼴 (도)
-      const rad = (ang * Math.PI) / 180, len = 50 + k * 4;    // 위로 갈수록 긴 깃털 → V자로 치켜든 날개
-      const tx = bx + Math.cos(rad) * len, ty = by - Math.sin(rad) * len;
-      const nx = -Math.sin(rad) * 6, ny = -Math.cos(rad) * 6;
-      g.beginPath();
-      g.moveTo(bx + nx, by + ny);
-      g.quadraticCurveTo((bx + tx) / 2 + nx * 1.6, (by + ty) / 2 + ny * 1.6, tx, ty);
-      g.quadraticCurveTo((bx + tx) / 2 - nx * 1.6, (by + ty) / 2 - ny * 1.6, bx - nx, by - ny);
-      g.closePath(); g.fill(); g.stroke();
-    }
-    // 날개 안쪽 덮깃
-    g.beginPath();
-    g.ellipse(cx + s * 20, cy - 14, 22, 11, s * -0.75, 0, Math.PI * 2);
-    g.fill();
-  }
-  // 몸통: 왼쪽 아래로 내려오는 방향
-  g.beginPath(); g.ellipse(cx - 4, cy + 20, 13, 30, 0.45, 0, Math.PI * 2); g.fill();
-  // 머리와 부리 (왼쪽 아래를 봄)
-  g.beginPath(); g.arc(cx - 20, cy + 42, 10, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.moveTo(cx - 27, cy + 38); g.lineTo(cx - 40, cy + 46); g.lineTo(cx - 26, cy + 49); g.closePath(); g.fill();
-  g.fillStyle = '#1748b8'; g.beginPath(); g.arc(cx - 22, cy + 40, 1.8, 0, Math.PI * 2); g.fill();
-  // 앞으로 내민 발톱
-  g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.lineCap = 'round';
-  for (const [dx, dy] of [[6, 50], [12, 46]]) {
-    g.beginPath(); g.moveTo(cx + 2, cy + 36); g.lineTo(cx + dx, cy + dy); g.lineTo(cx + dx - 5, cy + dy + 4); g.stroke();
-  }
-  // 깃털 결
-  g.strokeStyle = 'rgba(23,72,184,0.6)'; g.lineWidth = 1.2;
-  for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(cx - 12 + k * 3, cy + 2 + k * 9); g.lineTo(cx + 4 + k * 2, cy + 6 + k * 9); g.stroke(); }
-}
 function akarakaTee() {
   if (teeMats) return teeMats;
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -115,8 +79,8 @@ function akarakaTee() {
     g.fillStyle = '#ffffff'; g.fillText(ch, 0, 0);
     g.restore();
   });
-  drawEagle(g, 256, 150);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  withEagle(() => { g.drawImage(eagleImg, 256 - 78, 90, 156, 118); tex.needsUpdate = true; }); // 사진 속 독수리 (흰색)
   const plain = new THREE.MeshStandardMaterial({ color: '#1748b8', roughness: 0.85 });
   teeMats = {
     // 원기둥 몸통: [옆면, 윗면, 아랫면] — 그림은 옆면에만 (목 부분 윗면에 비치지 않게)
