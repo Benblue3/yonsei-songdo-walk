@@ -696,7 +696,7 @@ function tick() {
     ty + Math.sin(pitch) * d,
     me.z + Math.cos(yaw) * Math.cos(pitch) * d
   );
-  if (room) camera.position.y = Math.min(camera.position.y, room.h - 0.15);
+  if (room && room.h > 4) camera.position.y = Math.min(camera.position.y, room.h - 0.15); // 높은 방만 천장 아래로
   camera.lookAt(me.x, ty, me.z);
 
   env.update(dt, me.x, me.z);

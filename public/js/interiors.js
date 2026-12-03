@@ -357,7 +357,7 @@ function wireHanger() {
 function buildSeminarRoom(scene) {
   const W = 12, D = 13, H = 3;
   const room = makeRoom(scene, 2, W, D, H, {
-    id: 'R3', name: '세미나실 328', where: '송도2학사 D동 3층', exitTo: '405', camMax: 5,
+    id: 'R3', name: '세미나실 328', where: '송도2학사 D동 3층', exitTo: '405', camMax: 9,
     floor: '#c9c9c4', wall: '#f5f5f2', ceil: '#fafafa',
     menu: [{ type: 'jeyuk', name: '장군제육', desc: '제육볶음 · 고추 · 마늘 · 쌈' }],
   });
@@ -380,7 +380,7 @@ function buildSeminarRoom(scene) {
   // 창문, 화이트보드, 문, 호실 표지판
   wallPlane(g, D - 2, 1.8, W / 2 - 0.02, 1.7, 0, -Math.PI / 2, new THREE.MeshBasicMaterial({ map: windowTex(5) }));
   box(g, 3.2, 1.2, 0.03, 0, 1.5, -D / 2 + 0.03, std('#fbfbfb', { roughness: 0.2 }), false);
-  box(g, 1.0, 2.1, 0.05, -4, 1.05, D / 2 - 0.03, std('#b8bcc0'), false);
+  wallPlane(g, 1.0, 2.1, -4, 1.05, D / 2 - 0.02, Math.PI, std('#b8bcc0')); // 안쪽에서만 보이는 문 (카메라를 가리지 않게)
   const plate = canvasTex(400, 300, (c, w, h) => {
     c.fillStyle = '#f2f2f0'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#243b6b'; c.font = 'bold 80px "Segoe UI",sans-serif'; c.fillText('328', 30, 100);
@@ -406,7 +406,7 @@ function buildSeminarRoom(scene) {
 function buildDormRoom(scene) {
   const W = 6.0, D = 8.4, H = 2.6;
   const room = makeRoom(scene, 3, W, D, H, {
-    id: 'R4', name: '기숙사 3인실', where: '송도2학사', exitTo: '406', camMax: 3.8,
+    id: 'R4', name: '기숙사 3인실', where: '송도2학사', exitTo: '406', camMax: 7,
     floorMat: std('#c9a272', { map: plankTex('#c9a272', 'rgba(90,60,25,0.2)', 6, true), roughness: 0.6 }),
     wall: '#d9d6d0', ceil: '#f7f6f2',
   });

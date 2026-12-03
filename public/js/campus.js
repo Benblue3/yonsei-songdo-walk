@@ -117,7 +117,7 @@ export const SPAWN = (() => {
   return { x: p.x, z: p.z, yaw: Math.atan2(p.x, p.z) }; // 도서관을 바라보게
 })();
 
-// NPC: 응통나무 (종합관·언기도·진리관C 사이), 열공녀 (언기도 바로 앞, 서문 쪽)
+// NPC: 응통나무 (종합관·언기도·진리관C 사이), 열공하는 학생 (언기도 바로 앞, 서문 쪽)
 export const NPCS = [
   {
     id: 'eungtong', name: '응통나무', where: '종합관 앞 광장', ...toW(544, 474), scale: 1.5,
@@ -132,7 +132,7 @@ export const NPCS = [
     ],
   },
   {
-    id: 'yeolgong', name: '열공녀', where: '언기도 앞', ...toW(560, 414), scale: 1,
+    id: 'yeolgong', name: '열공하는 학생', where: '언기도 앞', ...toW(560, 414), scale: 1,
     // 청순한 스타일: 긴 생머리, 흰 블라우스, 긴 베이지 치마, 품에 안은 책
     look: { longHair: true, skirt: true, longSkirt: true, books: true, cloth: '#f8f6f1', skirtColor: '#d9c9b5' },
     lines: [
