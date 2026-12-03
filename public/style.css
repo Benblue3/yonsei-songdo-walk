@@ -33,14 +33,28 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
 #date { font-size: 13px; color: var(--muted); }
 #time { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 #weather { font-size: 13px; margin-top: 2px; }
-#goBtn { position: fixed; top: 108px; left: 12px; padding: 8px 12px; border: 0; border-radius: 9px; cursor: pointer;
+#goBtn, .menuBtn { position: fixed; left: 12px; padding: 8px 12px; border: 0; border-radius: 9px; cursor: pointer;
   background: var(--navy); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
-#goPanel { top: 148px; left: 12px; width: 240px; max-height: calc(100vh - 380px); min-height: 160px; overflow-y: auto; padding: 6px; }
-#goPanel .zone { font-size: 11.5px; font-weight: 700; color: #9fc0ff; padding: 8px 6px 3px; letter-spacing: 0.02em; }
-#goPanel button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 6px;
+#goBtn { top: 108px; }
+#playBtn { top: 146px; background: #7a3b6e; }
+#npcBtn { top: 184px; background: #2f6b4f; }
+.menuPanel { top: 226px; left: 12px; width: 240px; max-height: calc(100vh - 460px); min-height: 120px; overflow-y: auto; padding: 6px; }
+.menuPanel .zone { font-size: 11.5px; font-weight: 700; color: #9fc0ff; padding: 8px 6px 3px; letter-spacing: 0.02em; }
+.menuPanel button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border: 0; border-radius: 6px;
   background: transparent; color: var(--text); font-family: inherit; font-size: 13.5px; cursor: pointer; }
-#goPanel button:hover { background: rgba(255,255,255,0.12); }
-#goPanel .num { color: var(--muted); min-width: 26px; font-variant-numeric: tabular-nums; }
+.menuPanel button:hover { background: rgba(255,255,255,0.12); }
+.menuPanel .num { color: var(--muted); min-width: 26px; font-variant-numeric: tabular-nums; }
+#voice { right: 12px; bottom: 34px; display: flex; gap: 6px; align-items: center; padding: 6px; }
+#voice button { padding: 6px 10px; border: 0; border-radius: 7px; background: rgba(255,255,255,0.14); color: var(--text);
+  font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#voice button.on { background: #2e7d4f; }
+#voice button:disabled { opacity: 0.6; cursor: wait; }
+#voice .vol { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+#voice input[type=range] { width: 90px; accent-color: #7fd3ff; }
+.tag.mic .nm::before { content: '🎙 '; }
+.tag.speaking .nm { background: rgba(22,120,60,0.9); box-shadow: 0 0 0 2px #4ade80; }
+.tag.npc .nm { background: #b0477f; font-size: 13px; }
+.tag.npc .bubble { border: 2px solid #f3a6cf; }
 #actions { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px;
   justify-content: center; max-width: min(560px, calc(100vw - 24px)); }
 #actions button { padding: 9px 16px; border: 0; border-radius: 20px; background: rgba(255,255,255,0.93); color: #1d2433;
@@ -90,6 +104,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
   background: rgba(255,255,255,0.6); }
 
 @media (pointer: coarse) {
+  #voice { bottom: auto; top: 250px; flex-direction: column; align-items: stretch; }
   #joy { display: block; }
   #help { display: none; }
   #chat { width: calc(100vw - 170px); }

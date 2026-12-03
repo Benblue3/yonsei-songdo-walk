@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildCampus, pushOut, insideOBB, SPAWN, BUILDINGS, PATHS, ORIGIN } from './campus.js';
+import { buildCampus, pushOut, insideOBB, SPAWN, BUILDINGS, PATHS, ORIGIN, AXIS, NPCS } from './campus.js';
+import { createVoice } from './voice.js';
 import { buildInteriors } from './interiors.js';
 import { createEnvironment } from './environment.js';
 import { makeAvatar, animateAvatar, POSE } from './avatar.js';
@@ -30,7 +31,7 @@ const interiors = buildInteriors(scene);
 const env = createEnvironment(scene, renderer, campus);
 const colliders = campus.colliders.concat(interiors.colliders);
 const seats = campus.benches.concat(interiors.seats);
-const heightAt = (x, z) => (x > 3000 ? interiors.heightAt(x, z) : 0);
+const heightAt = (x, z) => (x > 3000 ? interiors.heightAt(x, z) : campus.heightAt(x, z));
 
 // ---------- 오버레이 (건물 라벨) ----------
 const overlay = $('overlay');
@@ -45,7 +46,8 @@ for (const l of campus.labels) {
 const me = { id: null, name: '', x: SPAWN.x, y: 0, z: SPAWN.z, ry: SPAWN.yaw + Math.PI, moving: false, pose: POSE.STAND, seat: null, avatar: null, eatT: 0 };
 const others = new Map(); // id -> {avatar,tag,x,y,z,ry,tx,ty,tz,tr,moving,pose}
 let yaw = SPAWN.yaw, pitch = 0.32, dist = 9;
-let room = null;
+let room = null;   // 실내 공간 (조명이 바뀜)
+let place = null;  // 실내 공간 또는 팡세 (나가기 버튼·카메라 거리)
 const keys = new Set();
 const joy = { x: 0, y: 0 };
 
@@ -56,7 +58,7 @@ function makeTag(name, cls = '') {
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name;
   el.append(bubble, nm);
   overlay.appendChild(el);
-  return { el, bubble, timer: 0 };
+  return { el, bubble, nm, timer: 0 };
 }
 function say(tag, text, ms = 6000) {
   tag.bubble.textContent = text;
@@ -73,6 +75,32 @@ const professors = interiors.rooms.filter((r) => r.professor).map((r) => {
   return p;
 });
 
+// 캠퍼스 NPC (응통나무): 유저와 구분되는 모습·크기, 가까이 가면 말을 건다
+const campusNpcs = NPCS.map((n) => {
+  const avatar = makeAvatar(n.look.cloth, n.look);
+  avatar.group.scale.setScalar(n.scale);
+  avatar.group.position.set(n.x, 0, n.z);
+  scene.add(avatar.group);
+  return { ...n, avatar, ry: 0, tag: makeTag(n.name, 'npc') };
+});
+function updateCampusNpc(n, dt, now) {
+  // 가장 가까운 사람을 바라보고, 9m 안으로 오면 대사를 돌아가며 말한다
+  let best = null, bd = 12;
+  const cands = [...others.values()].map((o) => [o.x, o.z, o.y]);
+  if (me.avatar) cands.push([me.x, me.z, me.y]);
+  for (const [x, z, y] of cands) {
+    const d = Math.hypot(x - n.x, z - n.z);
+    if (d < bd && y < 3) { bd = d; best = [x, z]; }
+  }
+  if (best) n.ry = lerpAngle(n.ry, Math.atan2(best[0] - n.x, best[1] - n.z), 1 - Math.exp(-dt * 3));
+  n.avatar.group.rotation.y = n.ry;
+  animateAvatar(n.avatar, dt, false, false, 0);
+  n.avatar.body.rotation.z = Math.sin(now / 900) * 0.03;
+  const line = n.lines[Math.floor(now / 4500) % n.lines.length];
+  if (best && bd < 9) { if (n.tag.bubble.textContent !== line || !n.tag.el.classList.contains('talking')) say(n.tag, line, 0); }
+  else n.tag.el.classList.remove('talking');
+}
+
 // ---------- 입력 ----------
 const chatInput = $('chatInput');
 addEventListener('keydown', (e) => {
@@ -86,7 +114,7 @@ addEventListener('keydown', (e) => {
     const hit = currentActions.find((a) => a.key === e.code);
     if (hit) { hit.fn(); return; }
     if (e.code === 'KeyM') { toggleGo(); return; }
-    if (e.code === 'Escape') { toggleGo(false); $('orderPanel').hidden = true; return; }
+    if (e.code === 'Escape') { closeMenus(); return; }
   }
   keys.add(e.code);
 });
@@ -131,7 +159,11 @@ joyEl.addEventListener('pointercancel', joyEnd);
 
 // ---------- 앉기 / 눕기 ----------
 function seatTaken(s) {
-  for (const o of others.values()) if (o.pose && Math.hypot(o.tx - s.x, o.tz - s.z) < 0.4) return true;
+  for (const o of others.values()) {
+    if (!o.pose) continue;
+    if (Math.hypot(o.tx - s.x, o.tz - s.z) < 0.4) return true;
+    if (s.lie && Math.hypot(o.tx - s.lie.x, o.tz - s.lie.z) < 0.4) return true;
+  }
   return false;
 }
 // 가까운 자리 (수평 2.4m, 높이 차 1.3m 이내), 가까운 순
@@ -146,6 +178,7 @@ function nearSeats() {
 function sitOn(s) {
   me.seat = s; me.pose = POSE.SIT;
   me.x = s.x; me.z = s.z; me.ry = s.ry; me.y = s.seatY - 0.45;
+  if (s.view) { yaw = s.ry + Math.PI; pitch = 0.05; } // 팡세: 창밖 풍경을 바라보게
   keys.clear();
 }
 function lieOn(s) {
@@ -250,7 +283,8 @@ function computeActions() {
   }
   if (nearestFood()) acts.push({ key: 'KeyF', hint: 'F', label: '먹기', fn: eat });
   if (room?.menu) acts.push({ key: 'KeyO', hint: 'O', label: '배달 주문', fn: openOrder });
-  if (room) acts.push({ key: 'KeyX', hint: 'X', label: '밖으로 나가기', fn: () => teleport(campus.targets.find((t) => t.id === room.exitTo)) });
+  if (place) acts.push({ key: 'KeyX', hint: 'X', label: '밖으로 나가기', fn: () => teleport(campus.targets.find((t) => t.id === place.exitTo)) });
+  else if (me.y > 5 && me.x < 3000) acts.push({ key: 'KeyX', hint: 'X', label: '내려가기', fn: () => teleport(campus.targets.find((t) => t.id === '304')) });
   return acts;
 }
 function renderActions() {
@@ -272,7 +306,9 @@ function renderActions() {
 const goPanel = $('goPanel');
 const ZONES = ['0구역 · 문', '1구역 · 도서관', '2구역 · 운동장', '3구역 · 자유관·1학사', '4구역 · 진리관·2학사', '5구역 · 종합관 일대', '🚪 실내 공간 (바로가기로만 입장)'];
 {
-  const targets = campus.targets.concat(interiors.rooms.map((r) => ({ id: r.id, name: `${r.name}`, sub: r.where, zone: 6, room: r })));
+  const targets = campus.targets
+    .concat(interiors.rooms.map((r) => ({ id: r.id, name: `${r.name}`, sub: r.where, zone: 6, room: r })))
+    .concat([{ id: 'PENSEE', name: campus.pensee.name, sub: campus.pensee.where, zone: 6, room: campus.pensee }]);
   const byZone = new Map();
   for (const t of targets) {
     if (!byZone.has(t.zone)) byZone.set(t.zone, []);
@@ -299,9 +335,34 @@ const ZONES = ['0구역 · 문', '1구역 · 도서관', '2구역 · 운동장',
   }
 }
 function toggleGo(force) {
-  goPanel.hidden = force === undefined ? !goPanel.hidden : !force;
+  const show = force === undefined ? goPanel.hidden : force;
+  closeMenus();
+  goPanel.hidden = !show;
 }
 $('goBtn').addEventListener('click', () => { toggleGo(); $('goBtn').blur(); });
+
+// ---------- 놀러가기 (아직 기능 없음: 버튼만) / NPC ----------
+const playPanel = $('playPanel'), npcPanel = $('npcPanel');
+for (const name of ['아카라카', '연고전', '가르텐비어', '다모토리', '미팅']) {
+  const b = document.createElement('button'); b.type = 'button';
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+  b.append(nm);
+  b.addEventListener('click', () => b.blur()); // 다음 업데이트에서 기능을 붙일 자리
+  playPanel.appendChild(b);
+}
+for (const n of campusNpcs) {
+  const b = document.createElement('button'); b.type = 'button';
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.name;
+  b.append(nm);
+  b.addEventListener('click', () => { teleport({ npc: n }); closeMenus(); });
+  npcPanel.appendChild(b);
+}
+function closeMenus() {
+  goPanel.hidden = playPanel.hidden = npcPanel.hidden = orderPanel.hidden = true;
+}
+for (const [btn, panel] of [['playBtn', playPanel], ['npcBtn', npcPanel]]) {
+  $(btn).addEventListener('click', () => { const show = panel.hidden; closeMenus(); panel.hidden = !show; $(btn).blur(); });
+}
 
 function teleport(t) {
   if (!t) return;
@@ -311,6 +372,16 @@ function teleport(t) {
     const s = t.room.spawn;
     me.x = s.x; me.z = s.z; me.y = heightAt(s.x, s.z);
     yaw = s.yaw; me.ry = s.yaw + Math.PI; pitch = 0.3;
+    return;
+  }
+  if (t.npc) { // NPC 앞 3m에서 NPC를 바라본다
+    const n = t.npc;
+    me.x = n.x; me.z = n.z + 3; me.y = 0;
+    yaw = Math.atan2(0, 3); me.ry = Math.PI; pitch = 0.3; dist = Math.max(dist, 8);
+    return;
+  }
+  if (t.roofY !== undefined) { // 옥상
+    me.x = t.x; me.z = t.z; me.y = t.roofY; pitch = 0.35;
     return;
   }
   let spot = { x: t.x, z: t.z };
@@ -329,11 +400,35 @@ function teleport(t) {
   if (Math.hypot(dx, dz) > 0.5) { yaw = Math.atan2(-dx, -dz); me.ry = Math.atan2(dx, dz); }
   pitch = 0.32; dist = Math.max(dist, 12);
 }
-if (params.has('debug')) window.__dbg = { me, campus, interiors, seats, teleport };
+if (params.has('debug')) window.__dbg = { me, campus, interiors, seats, teleport, view: (y, p, d) => { yaw = y; pitch = p; dist = d; } };
 
 // ---------- 네트워크 ----------
 const socket = io({ autoConnect: false });
 const logEl = $('log');
+
+// ---------- 음성 대화 (마이크 / 소리 / 볼륨) ----------
+const voice = createVoice(socket);
+const micBtn = $('micBtn'), sndBtn = $('sndBtn'), volIn = $('volIn');
+function renderVoice() {
+  micBtn.textContent = voice.micOn ? '🎙️ 마이크 켜짐' : '🎙️ 마이크 꺼짐';
+  micBtn.classList.toggle('on', voice.micOn);
+  sndBtn.textContent = voice.soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+  sndBtn.classList.toggle('on', voice.soundOn);
+}
+micBtn.addEventListener('click', async () => {
+  micBtn.disabled = true;
+  try { await voice.setMic(!voice.micOn); }
+  catch { addChat({ system: true, text: '마이크를 쓸 수 없어요. 브라우저 주소창의 마이크 권한을 확인해 주세요.' }); }
+  micBtn.disabled = false;
+  renderVoice();
+  micBtn.blur();
+});
+sndBtn.addEventListener('click', () => { voice.setSound(!voice.soundOn); renderVoice(); sndBtn.blur(); });
+volIn.addEventListener('input', () => voice.setVolume(volIn.value / 100));
+volIn.addEventListener('change', () => { try { localStorage.setItem('ysw-vol', volIn.value); } catch {} volIn.blur(); });
+try { const v = localStorage.getItem('ysw-vol'); if (v !== null) { volIn.value = v; voice.setVolume(v / 100); } } catch {}
+renderVoice();
+let voiceT = 0;
 
 function addChat(m) {
   const line = document.createElement('div');
@@ -361,7 +456,7 @@ socket.on('connect', async () => {
   $('net').hidden = true;
   if (!me.name) return;
   const res = await join(me.name); // 재연결 시 다시 입장
-  if (res?.ok) { me.id = res.self.id; syncFoods(res.foods || []); }
+  if (res?.ok) { me.id = res.self.id; syncFoods(res.foods || []); voice.reset(); }
 });
 socket.on('disconnect', () => { $('net').hidden = false; });
 socket.on('chat', addChat);
@@ -381,7 +476,7 @@ socket.on('state', (list) => {
     }
     // 순간이동(실내 출입)은 보간하지 않고 바로 옮긴다
     if (Math.hypot(p.x - o.x, p.z - o.z) > 30) { o.x = p.x; o.z = p.z; o.y = p.y; }
-    o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = p.ry; o.moving = p.moving; o.pose = p.pose || 0;
+    o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = p.ry; o.moving = p.moving; o.pose = p.pose || 0; o.mic = !!p.mic;
   }
   for (const [id, o] of others) {
     if (seen.has(id)) continue;
@@ -390,6 +485,7 @@ socket.on('state', (list) => {
     others.delete(id);
   }
   $('count').textContent = others.size + 1;
+  voice.setPeers([...others.keys()]);
 });
 
 $('joinForm').addEventListener('submit', async (e) => {
@@ -434,46 +530,53 @@ $('chatForm').addEventListener('submit', (e) => {
 
 // ---------- 미니맵 ----------
 const mm = $('minimap'), mg = mm.getContext('2d');
-const MM_SCALE = 0.19;
-const mmX = (px) => px * MM_SCALE + 3, mmY = (py) => py * MM_SCALE - 2;
+// 언기도–서문 보행축이 수평(서문 왼쪽, 언기도 오른쪽)이 되도록 지도를 돌린다
+const MM = { cx: 520, cy: 440, s: 0.205, rot: -Math.atan2(AXIS.y2 - AXIS.y1, AXIS.x2 - AXIS.x1) };
 function drawMinimap() {
-  mg.clearRect(0, 0, mm.width, mm.height);
+  const W = mm.width, H = mm.height, px = 1 / MM.s;
+  mg.setTransform(1, 0, 0, 1, 0, 0);
+  mg.clearRect(0, 0, W, H);
+  mg.translate(W / 2, H / 2); mg.rotate(MM.rot); mg.scale(MM.s, MM.s); mg.translate(-MM.cx, -MM.cy);
   mg.lineCap = 'round';
   for (const p of PATHS) {
     mg.strokeStyle = p.t === 'road' ? 'rgba(120,120,120,0.8)' : 'rgba(220,214,200,0.75)';
-    mg.lineWidth = Math.max(1, p.w * MM_SCALE);
-    mg.beginPath();
-    mg.moveTo(mmX(p.x1), mmY(p.y1));
-    mg.lineTo(mmX(p.x2), mmY(p.y2));
-    mg.stroke();
+    mg.lineWidth = Math.max(px, p.w);
+    mg.beginPath(); mg.moveTo(p.x1, p.y1); mg.lineTo(p.x2, p.y2); mg.stroke();
   }
   for (const b of BUILDINGS) {
     mg.save();
-    mg.translate(mmX(b.x), mmY(b.y));
+    mg.translate(b.x, b.y);
     mg.rotate(((b.a ?? 32) * Math.PI) / 180);
     mg.fillStyle = b.kind ? 'rgba(90,160,90,0.8)' : b.id === '101' ? '#ffd166' : 'rgba(235,230,220,0.9)';
-    mg.fillRect((-b.w / 2) * MM_SCALE, (-b.d / 2) * MM_SCALE, b.w * MM_SCALE, b.d * MM_SCALE);
+    mg.fillRect(-b.w / 2, -b.d / 2, b.w, b.d);
     mg.restore();
   }
   const dot = (x, z, r, c) => {
     mg.fillStyle = c;
-    mg.beginPath(); mg.arc(mmX(x + ORIGIN.x), mmY(z + ORIGIN.y), r, 0, 7); mg.fill();
+    mg.beginPath(); mg.arc(x + ORIGIN.x, z + ORIGIN.y, r * px, 0, 7); mg.fill();
   };
   for (const o of others.values()) if (o.x < 3000) dot(o.x, o.z, 2.6, '#7fd3ff');
+  for (const n of campusNpcs) dot(n.x, n.z, 2.4, '#ffb4d9');
   dot(me.x, me.z, 3.4, '#ff5a5a');
-  const x = mmX(me.x + ORIGIN.x), y = mmY(me.z + ORIGIN.y);
-  mg.strokeStyle = '#ff5a5a'; mg.lineWidth = 1.5;
-  mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 9, y - Math.cos(yaw) * 9); mg.stroke();
+  const x = me.x + ORIGIN.x, y = me.z + ORIGIN.y;
+  mg.strokeStyle = '#ff5a5a'; mg.lineWidth = 1.5 * px;
+  mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 9 * px, y - Math.cos(yaw) * 9 * px); mg.stroke();
+  mg.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // 실내 출입 시 HUD 전환
 function onRoomChange() {
   env.setIndoor(!!room);
-  $('minimap').hidden = !!room;
+  $('minimap').hidden = !!place;
   const chip = $('roomChip');
-  chip.hidden = !room;
-  if (room) chip.textContent = `🚪 ${room.name} · ${room.where}`;
+  chip.hidden = !place;
+  if (place) chip.textContent = `🚪 ${place.name} · ${place.where}`;
   orderPanel.hidden = true;
+}
+function updatePlace() {
+  const r = interiors.roomAt(me.x, me.z);
+  const p = r || (campus.pensee.contains(me.x, me.y, me.z) ? campus.pensee : null);
+  if (r !== room || p !== place) { room = r; place = p; onRoomChange(); }
 }
 
 // ---------- 루프 ----------
@@ -498,7 +601,7 @@ function stepPlayer(dt) {
   if (me.pose !== POSE.STAND && me.moving) standUp();
   if (me.pose !== POSE.STAND) me.moving = false;
   if (me.moving) {
-    const speed = (run ? 9 : 4.5) * mag * (room ? 0.6 : 1);
+    const speed = (run ? 9 : 4.5) * mag * (place ? 0.6 : 1);
     // 카메라 기준 앞/오른쪽 방향
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
     const rgtX = -fwdZ, rgtZ = fwdX;
@@ -513,7 +616,9 @@ function stepPlayer(dt) {
     me.ry = lerpAngle(me.ry, Math.atan2(dx, dz), 1 - Math.exp(-dt * 12));
     for (const o of colliders) {
       if (Math.abs(o.x - me.x) > 160 || Math.abs(o.z - me.z) > 160) continue;
-      const p = pushOut(o, me.x, me.z, room ? 0.3 : 0.45);
+      if (o.minY !== undefined && me.y < o.minY) continue;  // 옥상·4층에서만 막는 벽
+      if (o.maxY !== undefined && me.y >= o.maxY) continue; // 위층에 있으면 건물 외벽 무시
+      const p = pushOut(o, me.x, me.z, place ? 0.3 : 0.45);
       if (p) { me.x = p.x; me.z = p.z; }
     }
     if (me.x < 3000) {
@@ -556,11 +661,9 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 0.1);
   const now = Date.now();
   if (me.avatar) {
-    const r0 = interiors.roomAt(me.x, me.z);
-    if (r0 !== room) { room = r0; onRoomChange(); }
+    updatePlace();
     stepPlayer(dt);
-    const r = interiors.roomAt(me.x, me.z);
-    if (r !== room) { room = r; onRoomChange(); }
+    updatePlace();
     sendT += dt;
     if (sendT > 0.1) {
       sendT = 0;
@@ -584,14 +687,18 @@ function tick() {
   // 실내 NPC
   interiors.update(dt, now);
   for (const n of npcList) animateAvatar(n.avatar, dt, false, false, n.pose);
+  for (const n of campusNpcs) updateCampusNpc(n, dt, now);
   for (const p of professors) {
     animateAvatar(p.avatar, dt, p.moving, false, 0);
     if (p.tag.bubble.textContent !== p.line) say(p.tag, p.line, 0);
   }
 
   // 3인칭 카메라 (실내에서는 가까이)
-  const d = room ? Math.min(dist, room.camMax) : dist;
-  const ty = me.y + (me.pose === POSE.LIE ? 0.6 : 1.5);
+  // 팡세 의자에 앉으면 1인칭: 의자 안 눈높이에서 창밖을 본다
+  const fp = !!me.seat?.view;
+  if (me.avatar) me.avatar.group.visible = !fp;
+  const d = fp ? 0.05 : place ? Math.min(dist, place.camMax) : dist;
+  const ty = me.y + (fp ? 1.3 : me.pose === POSE.LIE ? 0.6 : 1.5);
   camera.position.set(
     me.x + Math.sin(yaw) * Math.cos(pitch) * d,
     ty + Math.sin(pitch) * d,
@@ -603,14 +710,27 @@ function tick() {
   env.update(dt, me.x, me.z);
 
   // 이름표·말풍선·라벨
-  if (me.tag) placeOverlay(me.tag.el, headOf(me.x, me.y, me.z, me.pose), 200);
+  if (me.tag) { if (fp) me.tag.el.style.display = 'none'; else placeOverlay(me.tag.el, headOf(me.x, me.y, me.z, me.pose), 200); }
   for (const o of others.values()) placeOverlay(o.tag.el, headOf(o.x, o.y, o.z, o.pose), 120);
   for (const p of professors) placeOverlay(p.tag.el, p.avatar.group.position.clone().setY(2.15), 40);
   for (const o of foods.values()) placeOverlay(o.tag.el, tmp.set(o.data.x, o.data.y + 0.45, o.data.z).clone(), 14);
-  for (const l of campus.labels) placeOverlay(l.el, l.pos, room ? 0 : 230);
+  for (const l of campus.labels) placeOverlay(l.el, l.pos, place ? 0 : 230);
+  for (const n of campusNpcs) placeOverlay(n.tag.el, headPos.set(n.x, 2.2 * n.scale, n.z), 60);
 
   mmT += dt;
-  if (mmT > 0.2 && me.avatar && !room) { mmT = 0; drawMinimap(); }
+  if (mmT > 0.2 && me.avatar && !place) { mmT = 0; drawMinimap(); }
+
+  // 음성: 마이크 아이콘 + 말하는 중 표시
+  voiceT += dt;
+  if (voiceT > 0.1 && me.tag) {
+    voiceT = 0;
+    me.tag.el.classList.toggle('mic', voice.micOn);
+    me.tag.el.classList.toggle('speaking', voice.micOn && voice.level('me') > 0.04);
+    for (const [id, o] of others) {
+      o.tag.el.classList.toggle('mic', !!o.mic);
+      o.tag.el.classList.toggle('speaking', voice.level(id) > 0.04);
+    }
+  }
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);

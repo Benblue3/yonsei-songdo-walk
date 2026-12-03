@@ -97,6 +97,28 @@ export function makeAvatar(color, opts = {}) {
     body.add(collar);
   }
   for (const a of [armL, armR]) a.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), skin, 0, -0.63, 0));
+  // NPC 꾸미기: 긴 머리, 치마, 등에 멘 기타 가방
+  if (opts.longHair) {
+    body.add(mesh(new THREE.BoxGeometry(0.4, 0.62, 0.13), hairMat, 0, 1.4, -0.14));
+    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.07, 0.42, 0.16), hairMat, s * 0.19, 1.5, -0.02));
+    body.add(mesh(new THREE.BoxGeometry(0.3, 0.07, 0.08), hairMat, 0, 1.78, 0.14)); // 앞머리
+  }
+  if (opts.skirt) {
+    const skirt = mesh(new THREE.CylinderGeometry(0.22, 0.36, 0.42, 16, 1, true),
+      new THREE.MeshStandardMaterial({ color: opts.skirtColor || '#5b6f8f', roughness: 0.85, side: THREE.DoubleSide }), 0, 0.68, 0);
+    pose.add(skirt);
+  }
+  if (opts.guitar) {
+    const bag = new THREE.MeshStandardMaterial({ color: '#1b1c1f', roughness: 0.7 });
+    const gig = new THREE.Group();
+    gig.position.set(0.04, 1.0, -0.36); gig.rotation.z = 0.28;
+    gig.add(mesh(new THREE.BoxGeometry(0.38, 0.62, 0.12), bag, 0, -0.1, 0));
+    gig.add(mesh(new THREE.BoxGeometry(0.11, 0.6, 0.08), bag, 0, 0.5, 0));
+    gig.add(mesh(new THREE.BoxGeometry(0.16, 0.16, 0.09), bag, 0, 0.85, 0));
+    body.add(gig);
+    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.05, 0.5, 0.03), strapMat, s * 0.13, 1.18, 0.2));
+  }
+
   const legL = limb(-0.11, HIP_Y, 0.78, 0.085, pants, pose);
   const legR = limb(0.11, HIP_Y, 0.78, 0.085, pants, pose);
   for (const l of [legL, legR]) l.add(mesh(new THREE.BoxGeometry(0.15, 0.08, 0.26), shoeMat, 0, -0.8, 0.04));

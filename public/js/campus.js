@@ -20,7 +20,7 @@ export const BUILDINGS = [
   { id: '301', name: '자유관B', x: 318, y: 325, w: 85, d: 66, h: 26, style: 'band', color: '#eef0ee', zone: 3 },
   { id: '302', name: '자유관A', x: 396, y: 390, w: 80, d: 62, h: 26, style: 'band', color: '#f1f2ef', zone: 3 },
   { id: '303', name: '풋살장', x: 322, y: 492, w: 28, d: 44, kind: 'court', color: '#4f8f4a', zone: 3 },
-  { id: '304', name: '지혜관A', x: 250, y: 440, w: 45, d: 28, h: 10, style: 'vfin', color: '#f2f0ea', zone: 3 },
+  { id: '304', name: '지혜관A', x: 250, y: 440, w: 45, d: 28, h: 10, style: 'vfin', color: '#f2f0ea', zone: 3, rooftop: true },
   { id: '305', name: '송도학사A', x: 160, y: 468, w: 72, d: 22, h: 30, style: 'brick', color: '#a5563b', zone: 3 },
   { id: '306', name: '송도학사B', x: 228, y: 508, w: 70, d: 22, h: 27, style: 'brick', color: '#a5563b', zone: 3 },
   { id: '307', name: '송도학사C', x: 262, y: 574, w: 70, d: 22, h: 30, style: 'brick', color: '#a5563b', zone: 3 },
@@ -116,6 +116,22 @@ export const SPAWN = (() => {
   const p = { x: a.x + ux * (len - 24) - uz * 14, z: a.z + uz * (len - 24) + ux * 14 };
   return { x: p.x, z: p.z, yaw: Math.atan2(p.x, p.z) }; // 도서관을 바라보게
 })();
+
+// NPC: 응통나무 (종합관·언기도·진리관C 사이)
+export const NPCS = [
+  {
+    id: 'eungtong', name: '응통나무', ...toW(544, 474), scale: 1.5,
+    look: { longHair: true, skirt: true, guitar: true, cloth: '#e7d9c4', skirtColor: '#5b6f8f' },
+    lines: [
+      '안녕하세요 저는 응용통계학과에요!',
+      '밴드 합주가 있어서...',
+      '죄송해요... 먼저 갈게요...',
+      '아, 키요? 다들 물어보시더라고요...',
+      '기타 가방이 좀 무겁네요...',
+      '통계 과제가 아직 남았는데...',
+    ],
+  },
+];
 
 // ---------- 유틸 ----------
 const rad = (deg) => (deg * Math.PI) / 180;
@@ -242,6 +258,8 @@ export function buildCampus(scene) {
   const blockers = [];      // 나무/벤치 배치 시 피할 영역
   const benches = [];       // {x,z,ry} 앉는 위치
   const targets = [];       // 바로가기 목록 {id,name,zone,x,z,ang,hw,hd}
+  const heights = [];       // 올라설 수 있는 면 (옥상·4층 바닥): OBB + top
+  let pensee = null;
   const month = new Date().getMonth() + 1;
 
   // 바닥 잔디
@@ -302,6 +320,12 @@ export function buildCampus(scene) {
       oval(b.w / 2, b.d / 2, '#b5533e', 0.03);
       oval(b.w / 2 - 11, b.d / 2 - 11, '#3f8a4a', 0.05);
       lineRect(g, b.w * 0.55, b.d * 0.6, 0.07);
+      lineRect(g, 0.2, b.d * 0.6, 0.07);
+      for (const s of [-1, 1]) { // 축구 골대 (경기장 양 끝, 가운데를 바라봄)
+        const gx = s * b.w * 0.275;
+        g.add(soccerGoal(gx, s));
+        for (const z of [-3.66, 3.66]) { const p = local2world(c, ang, gx, z); colliders.push(makeOBB(p.x, p.z, 0.12, 0.12, ang)); }
+      }
     } else if (b.id === '205') {
       buildTennis(g, b, c, ang, colliders);
     } else if (b.id === '303') {
@@ -339,19 +363,25 @@ export function buildCampus(scene) {
         const slab = new THREE.Mesh(new THREE.BoxGeometry(b.w + 6, 0.8, b.d + 6), roof);
         slab.position.y = b.h + 0.4; slab.castShadow = true;
         g.add(slab);
+      } else if (b.rooftop) {
+        buildRooftop(g, b, c, ang, colliders, heights, benches);
       } else {
         const par = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.4, 1, b.d + 0.4), new THREE.MeshStandardMaterial({ color: shade(b.color, -0.08) }));
         par.position.y = b.h + 0.2;
         g.add(par);
       }
       if (b.id === '506') addSteeple(g, b);
-      if (b.id === '101') addLibraryDetails(g, b, colliders, c, ang, benches);
-      colliders.push(makeOBB(c.x, c.z, b.w / 2, b.d / 2, ang));
+      if (b.id === '101') pensee = addLibraryDetails(g, b, colliders, c, ang, benches, heights);
+      const bo = makeOBB(c.x, c.z, b.w / 2, b.d / 2, ang);
+      if (b.rooftop) bo.maxY = b.h - 0.5;              // 옥상 위에서는 건물 벽에 막히지 않음
+      if (b.id === '101') bo.maxY = PENSEE_FLOOR - 1;  // 4층 팡세 안에서는 건물 벽에 막히지 않음
+      colliders.push(bo);
       labelY = b.h + 5;
     }
     if (b.wing) continue; // 같은 건물의 날개는 라벨·바로가기 없음
     labels.push({ id: b.id, name: `${b.id} ${b.name}`, pos: new THREE.Vector3(c.x, labelY, c.z), zone: b.zone });
     targets.push({ id: b.id, name: b.name, zone: b.zone, x: c.x, z: c.z, ang, hw: b.w / 2, hd: b.d / 2, flat: !!b.kind });
+    if (b.rooftop) targets.push({ id: b.id + 'R', name: `${b.name} 옥상`, zone: b.zone, x: c.x, z: c.z, ang, roofY: b.h, flat: true });
   }
 
   // 0구역: 문 + 연돌
@@ -391,12 +421,15 @@ export function buildCampus(scene) {
     targets.push({ id: YEONDOL.id, name: '연돌', zone: 0, x: c.x, z: c.z, ang: A, hw: 5, hd: 0.7, flat: false });
   }
 
+  for (const n of NPCS) colliders.push({ x: n.x, z: n.z, hw: 0.5, hd: 0.5, c: 1, s: 0 });
+
   // 벤치 (길가) → 가로등 → 나무
   const fields = BUILDINGS.filter((b) => b.kind).map((b) => { const c = toW(b.x, b.y); return makeOBB(c.x, c.z, b.w / 2 + 1, b.d / 2 + 1, b.a ?? A); });
   buildPathBenches(blockers, colliders.concat(fields), benches);
   buildBenchMeshes(scene, benches, colliders);
   // 벤치·그네 하나에 두 자리: 좌판 가운데에서 양옆으로 나눈다
   for (const b of [...benches]) {
+    if (b.pod) continue; // 팡세 의자는 1인용
     const half = b.swing ? 0.42 : 0.45;
     const ox = Math.cos(b.ry) * half, oz = -Math.sin(b.ry) * half;
     benches.push({ ...b, x: b.x + ox, z: b.z + oz });
@@ -410,6 +443,13 @@ export function buildCampus(scene) {
     labels,
     benches,
     targets,
+    heights,
+    pensee,
+    heightAt(x, z) {
+      let h = 0;
+      for (const o of heights) if (o.top > h && insideOBB(o, x, z)) h = o.top;
+      return h;
+    },
     setNight(f) {
       for (const m of nightMats) m.emissiveIntensity = f * 0.9;
       lamps.set(f);
@@ -625,7 +665,7 @@ function addSteeple(g, b) {
 }
 
 // 도서관: 세로 루버, 정면 유리 박스, Y-플라자 선큰 입구, 흔들의자·꽃밭, 광장 벤치
-function addLibraryDetails(g, b, colliders, center, ang, benches) {
+function addLibraryDetails(g, b, colliders, center, ang, benches, heights) {
   // 세로 루버 (4면 둘레, 1.6m 간격)
   const finMat = new THREE.MeshStandardMaterial({ color: '#7b8087', roughness: 0.6, metalness: 0.05 });
   const finGeo = new THREE.BoxGeometry(0.22, b.h - 2, 0.9);
@@ -640,12 +680,12 @@ function addLibraryDetails(g, b, colliders, center, ang, benches) {
 
   // 정면(-x, 광장 쪽): 루버 앞으로 튀어나온 큰 유리 박스 + 흰 프레임
   const fx0 = -b.w / 2;
-  const boxMat = new THREE.MeshStandardMaterial({ color: '#7e9bb3', roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.85 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: '#9fb6c8', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
   const frameMat = new THREE.MeshStandardMaterial({ color: '#d8dadc', roughness: 0.5 });
   const gb = new THREE.Mesh(new THREE.BoxGeometry(3, 16, 22), boxMat);
-  gb.position.set(fx0 - 1.6, b.h - 14, 0);
+  gb.position.set(fx0 - 1.6, b.h - 12, 0); // 4층 팡세 눈높이를 가리지 않게 조금 위로
   g.add(gb);
-  for (const [y, z, sy, sz] of [[b.h - 5.6, 0, 0.8, 23], [b.h - 22.4, 0, 0.8, 23], [b.h - 14, -11.4, 17.6, 0.8], [b.h - 14, 11.4, 17.6, 0.8]]) {
+  for (const [y, z, sy, sz] of [[b.h - 3.6, 0, 0.8, 23], [b.h - 20.4, 0, 0.8, 23], [b.h - 12, -11.4, 17.6, 0.8], [b.h - 12, 11.4, 17.6, 0.8]]) {
     const f = new THREE.Mesh(new THREE.BoxGeometry(3.4, sy, sz), frameMat);
     f.position.set(fx0 - 1.6, y, z);
     g.add(f);
@@ -678,6 +718,185 @@ function addLibraryDetails(g, b, colliders, center, ang, benches) {
     const p = local2world(center, ang, sx, sz);
     benches.push({ x: p.x, z: p.z, ry: worldYaw(ang, 0, -Math.sign(sz)) });
   }
+  return buildPensee(g, b, colliders, center, ang, benches, heights);
+}
+
+// 축구 골대 (x: 골라인 위치, s: 골대 뒤쪽 방향 부호)
+function soccerGoal(x, s, W = 7.32, H = 2.44, D = 1.8) {
+  const goal = new THREE.Group();
+  goal.position.x = x;
+  const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  for (const z of [-W / 2, W / 2]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, H, 8), white);
+    p.position.set(0, H / 2, z); p.castShadow = true; goal.add(p);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(D, 0.04, 0.04), white);
+    r.position.set(s * D / 2, 0.02, z); goal.add(r);
+  }
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, W, 8), white);
+  bar.rotation.x = Math.PI / 2; bar.position.set(0, H, 0); bar.castShadow = true; goal.add(bar);
+  const net = (w, h, rep) => {
+    const t = netTexture(8, 'rgba(240,240,240,0.85)'); t.repeat.set(rep[0], rep[1]);
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  };
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), net(W, H, [W / 0.6, H / 0.6]));
+  back.rotation.y = Math.PI / 2; back.position.set(s * D, H / 2, 0); goal.add(back);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(D, W), net(D, W, [D / 0.6, W / 0.6]));
+  top.rotation.x = -Math.PI / 2; top.position.set(s * D / 2, H, 0); goal.add(top);
+  for (const z of [-W / 2, W / 2]) {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H), net(D, H, [D / 0.6, H / 0.6]));
+    side.position.set(s * D / 2, H / 2, z); goal.add(side);
+  }
+  return goal;
+}
+
+// 지혜관A 옥상: 데크, 난간, 계단실, 화분, 벤치 4개 (바로가기로만 올라옴)
+function buildRooftop(g, b, c, ang, colliders, heights, benches) {
+  const H = b.h, hw = b.w / 2, hd = b.d / 2;
+  flat(g, b.w - 0.3, b.d - 0.3, '#a9adaf', H + 0.02);
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(b.w * 0.55, b.d * 0.6), new THREE.MeshStandardMaterial({ color: '#b08b62', roughness: 0.8 }));
+  deck.rotation.x = -Math.PI / 2; deck.position.set(-hw * 0.2, H + 0.03, 0); deck.receiveShadow = true; g.add(deck);
+  const parMat = new THREE.MeshStandardMaterial({ color: shade(b.color, -0.08) });
+  for (const [x, z, sx, sz] of [[0, -hd, b.w + 0.4, 0.25], [0, hd, b.w + 0.4, 0.25], [-hw, 0, 0.25, b.d], [hw, 0, 0.25, b.d]]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(sx, 1.15, sz), parMat);
+    w.position.set(x, H + 0.55, z); w.castShadow = true; g.add(w);
+    const p = local2world(c, ang, x, z);
+    const o = makeOBB(p.x, p.z, sx / 2, sz / 2, ang); o.minY = H - 0.5;
+    colliders.push(o);
+  }
+  heights.push({ ...makeOBB(c.x, c.z, hw - 0.1, hd - 0.1, ang), top: H });
+  // 계단실
+  const stair = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), new THREE.MeshStandardMaterial({ color: shade(b.color, -0.04) }));
+  stair.position.set(hw - 4, H + 1.5, -hd + 3.5); stair.castShadow = true; g.add(stair);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.1), new THREE.MeshStandardMaterial({ color: '#6c7378' }));
+  door.position.set(hw - 7.01, H + 1.05, -hd + 3.5); door.rotation.y = -Math.PI / 2; g.add(door);
+  { const p = local2world(c, ang, hw - 4, -hd + 3.5); const o = makeOBB(p.x, p.z, 3, 2.5, ang); o.minY = H - 0.5; colliders.push(o); }
+  // 화분 + 작은 나무
+  for (const [x, z] of [[hw - 4, hd - 3], [-hw + 3, hd - 3], [-hw + 3, -hd + 3]]) {
+    const pot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.4), new THREE.MeshStandardMaterial({ color: '#8a8e91' }));
+    pot.position.set(x, H + 0.3, z); g.add(pot);
+    const tree = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 1), new THREE.MeshStandardMaterial({ color: '#5e9e48', flatShading: true }));
+    tree.position.set(x, H + 1.4, z); tree.castShadow = true; g.add(tree);
+    const p = local2world(c, ang, x, z); const o = makeOBB(p.x, p.z, 0.7, 0.7, ang); o.minY = H - 0.5; colliders.push(o);
+  }
+  // 벤치: 데크 양쪽에서 가운데를 바라봄
+  for (const x of [-hw * 0.45, hw * 0.05]) for (const s of [-1, 1]) {
+    const p = local2world(c, ang, x, s * (hd - 4));
+    benches.push({ x: p.x, z: p.z, y0: H, ry: worldYaw(ang, 0, -s) });
+  }
+}
+
+// ── 팡세: 언더우드기념도서관 4층 창가의 계란형 사색 소파 ──
+// 도서관 건물 안(정면 유리 쪽)에 실제 높이로 지어서, 앉으면 창밖으로 보행축과 서문이 보인다.
+const PENSEE_FLOOR = 12;
+function makePod(num) {
+  const g = new THREE.Group();
+  const R = 0.85, CY = 0.95, HOLE = 0.85;
+  const white = new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.12, metalness: 0.05 });
+  const shellGeo = new THREE.SphereGeometry(R, 40, 28, 0, Math.PI * 2, HOLE, Math.PI - HOLE);
+  shellGeo.rotateX(Math.PI / 2); // 구멍이 +z(앞)를 향하게
+  const shell = new THREE.Mesh(shellGeo, white);
+  shell.position.y = CY; shell.castShadow = true; g.add(shell);
+  const innerGeo = new THREE.SphereGeometry(R - 0.07, 40, 28, 0, Math.PI * 2, HOLE + 0.04, Math.PI - HOLE - 0.04);
+  innerGeo.rotateX(Math.PI / 2);
+  const olive = new THREE.MeshStandardMaterial({ color: '#a4a750', roughness: 0.95, side: THREE.BackSide });
+  const inner = new THREE.Mesh(innerGeo, olive); inner.position.y = CY; g.add(inner);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * Math.sin(HOLE) - 0.03, 0.085, 12, 48), new THREE.MeshStandardMaterial({ color: '#a4a750', roughness: 0.95 }));
+  rim.position.set(0, CY, R * Math.cos(HOLE) - 0.02); g.add(rim);
+  const leather = new THREE.MeshStandardMaterial({ color: '#5e6165', roughness: 0.45 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.75), leather);
+  seat.position.set(0, CY - 0.48, 0.02); g.add(seat);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.2, 0.5), leather);
+    arm.position.set(s * 0.46, CY - 0.32, -0.02); g.add(arm);
+  }
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), leather);
+  back.scale.set(1, 1, 0.45); back.position.set(0, CY + 0.02, -0.55); g.add(back);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 0.2, 20), white);
+  base.position.y = 0.1; g.add(base);
+  // 등 뒤 번호
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#55575a'; x.font = '96px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(String(num), 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  label.position.set(0, CY + 0.2, -R - 0.006); label.rotation.y = Math.PI; g.add(label);
+  return g;
+}
+function whiteStool() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.3 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.32), m); top.position.y = 0.46;
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.3), m); leg.position.set(0.04, 0.23, 0); leg.rotation.z = 0.35;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.3), m); foot.position.y = 0.015;
+  g.add(top, leg, foot);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+function buildPensee(g, b, colliders, center, ang, benches, heights) {
+  const FL = PENSEE_FLOOR, FH = 4, ZH = 14;
+  const X0 = -b.w / 2 + 0.4, X1 = -b.w / 2 + 9; // 정면 유리(X0) ~ 안쪽 벽(X1)
+  const mid = (X0 + X1) / 2, len = X1 - X0;
+  const carpetTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#8d8792'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,30,50'},0.08)`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    x.strokeStyle = 'rgba(60,50,70,0.25)'; for (let i = 0; i <= 128; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(len / 2, ZH); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(len, ZH * 2), new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(mid, FL + 0.01, 0); g.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(len, ZH * 2), new THREE.MeshStandardMaterial({ color: '#ecebe7' }));
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(mid, FL + FH, 0); g.add(ceil);
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#e4e2dc' });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(ZH * 2, FH), wallMat);
+  back.position.set(X1, FL + FH / 2, 0); back.rotation.y = -Math.PI / 2; g.add(back);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(len, FH), wallMat);
+    w.position.set(mid, FL + FH / 2, s * ZH); w.rotation.y = s > 0 ? Math.PI : 0; g.add(w);
+  }
+  // 창가: 흰 원기둥 멀리언, 반쯤 내린 롤블라인드, 아주 옅은 유리
+  const colMat = new THREE.MeshStandardMaterial({ color: '#eeede9', roughness: 0.4 });
+  for (let z = -ZH + 1; z <= ZH - 1; z += 2.2) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, FH, 10), colMat);
+    col.position.set(X0 + 0.12, FL + FH / 2, z); g.add(col);
+  }
+  const blind = new THREE.Mesh(new THREE.PlaneGeometry(ZH * 2, 0.9), new THREE.MeshStandardMaterial({ color: '#e9e6df', transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+  blind.position.set(X0 + 0.25, FL + FH - 0.45, 0); blind.rotation.y = Math.PI / 2; g.add(blind);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(ZH * 2, FH), new THREE.MeshBasicMaterial({ color: '#d8e8f0', transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
+  glass.position.set(X0, FL + FH / 2, 0); glass.rotation.y = Math.PI / 2; g.add(glass);
+  for (let z = -ZH + 3; z < ZH; z += 4) {
+    const dl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16), new THREE.MeshBasicMaterial({ color: '#fff6e0' }));
+    dl.rotation.x = Math.PI / 2; dl.position.set(mid + 1.5, FL + FH - 0.01, z); g.add(dl);
+  }
+  // 바닥 높이 + 벽 (4층에 있을 때만 막음)
+  { const p = local2world(center, ang, mid, 0); heights.push({ ...makeOBB(p.x, p.z, len / 2, ZH, ang), top: FL }); }
+  for (const [x, z, hx, hz] of [[X0 - 0.05, 0, 0.1, ZH], [X1, 0, 0.12, ZH], [mid, -ZH, len / 2, 0.12], [mid, ZH, len / 2, 0.12]]) {
+    const p = local2world(center, ang, x, z); const o = makeOBB(p.x, p.z, hx, hz, ang); o.minY = FL - 1; colliders.push(o);
+  }
+  // 계란형 의자 5개: 창(서문 쪽 보행축)을 바라봄
+  const facing = worldYaw(ang, -1, 0);
+  [-8, -4, 0, 4, 8].forEach((z, i) => {
+    const pod = makePod(i + 1);
+    pod.position.set(X0 + 2.0, FL, z); pod.rotation.y = -Math.PI / 2; // 로컬 +z(구멍) → -x(창)
+    g.add(pod);
+    const p = local2world(center, ang, X0 + 2.0 - 0.08, z);
+    benches.push({ x: p.x, z: p.z, ry: facing, seatY: FL + 0.54, pod: true, view: true });
+    const pc = local2world(center, ang, X0 + 2.0, z);
+    const o = makeOBB(pc.x, pc.z, 0.8, 0.8, ang); o.minY = FL - 1; colliders.push(o);
+  });
+  for (const z of [-6, -2, 2, 6]) {
+    const st = whiteStool(); st.position.set(X0 + 1.4, FL, z); st.rotation.y = Math.PI / 2; g.add(st);
+  }
+  const sp = local2world(center, ang, X1 - 2, 0);
+  const area = makeOBB(local2world(center, ang, mid, 0).x, local2world(center, ang, mid, 0).z, len / 2, ZH, ang);
+  return {
+    id: 'PENSEE', name: '팡세', where: '언기도 4층', exitTo: '101', camMax: 6,
+    spawn: { x: sp.x, z: sp.z, y: FL, yaw: Math.atan2(-Math.sin(facing), -Math.cos(facing)) },
+    contains: (x, y, z) => y > FL - 1.5 && insideOBB(area, x, z, 0.5),
+  };
 }
 
 // 로컬 방향(dx,dz)을 바라보는 아바타 ry (아바타는 +z가 정면)
@@ -839,7 +1058,7 @@ function buildPathBenches(blockers, colliders, benches) {
 
 // 벤치 메시 (나무 좌판 + 등받이 + 금속 다리)
 function buildBenchMeshes(scene, benches, colliders) {
-  const list = benches.filter((b) => !b.swing);
+  const list = benches.filter((b) => !b.swing && !b.pod);
   const wood = new THREE.MeshStandardMaterial({ color: '#9b6a43', roughness: 0.8 });
   const metal = new THREE.MeshStandardMaterial({ color: '#3a3d41', metalness: 0.6, roughness: 0.4 });
   const seatG = new THREE.BoxGeometry(1.9, 0.07, 0.5); seatG.translate(0, 0.45, 0);
@@ -850,12 +1069,12 @@ function buildBenchMeshes(scene, benches, colliders) {
   const legs = new THREE.InstancedMesh(legG, metal, list.length * 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
   list.forEach((b, i) => {
-    b.seatY = 0.49;
+    b.seatY = (b.y0 || 0) + 0.49;
     q.setFromAxisAngle(up, b.ry);
-    seats.setMatrixAt(i, m.compose(p.set(b.x, 0, b.z), q, one));
+    seats.setMatrixAt(i, m.compose(p.set(b.x, b.y0 || 0, b.z), q, one));
     backs.setMatrixAt(i, m);
     const cs = Math.cos(b.ry), sn = Math.sin(b.ry);
-    for (const [k, lx] of [[0, -0.85], [1, 0.85]]) legs.setMatrixAt(i * 2 + k, m.compose(p.set(b.x + lx * cs, 0, b.z - lx * sn), q, one));
+    for (const [k, lx] of [[0, -0.85], [1, 0.85]]) legs.setMatrixAt(i * 2 + k, m.compose(p.set(b.x + lx * cs, b.y0 || 0, b.z - lx * sn), q, one));
     colliders.push({ x: b.x, z: b.z, hw: 0.95, hd: 0.3, c: Math.cos(-b.ry), s: Math.sin(-b.ry), bench: true });
   });
   seats.castShadow = backs.castShadow = true;

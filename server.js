@@ -49,7 +49,7 @@ io.on('connection', (socket) => {
       return;
     }
     const name = clean(data?.name, 16) || '방문자';
-    const p = { id: socket.id, name, color: randomColor(), x: 0, y: 0, z: 0, ry: 0, moving: false, pose: 0 };
+    const p = { id: socket.id, name, color: randomColor(), x: 0, y: 0, z: 0, ry: 0, moving: false, pose: 0, mic: false };
     players.set(socket.id, p);
     ack?.({ ok: true, self: p, chat: chatLog, foods: [...foods.values()] });
     pushChat({ system: true, text: `${name} 님이 산책을 시작했어요.` });
@@ -64,6 +64,18 @@ io.on('connection', (socket) => {
     p.ry = num(d.ry, 100);
     p.moving = !!d.moving;
     p.pose = [0, 1, 2].includes(d.pose) ? d.pose : 0;
+  });
+
+  // 음성 대화: 마이크 상태 + WebRTC 연결 신호 중계 (음성 자체는 브라우저끼리 직접 오간다)
+  socket.on('mic', (on) => {
+    const p = players.get(socket.id);
+    if (p) p.mic = !!on;
+  });
+  const RTC_KINDS = new Set(['offer', 'answer', 'o-ice', 'i-ice', 'bye']);
+  socket.on('rtc', (m) => {
+    if (!players.has(socket.id) || !m || !players.has(m.to) || !RTC_KINDS.has(m.kind)) return;
+    if (JSON.stringify(m.data ?? null).length > 20000) return;
+    io.to(m.to).emit('rtc', { from: socket.id, kind: m.kind, data: m.data });
   });
 
   socket.on('chat', (text) => {

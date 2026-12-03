@@ -33,13 +33,22 @@
       <div id="time"></div>
       <div id="weather">송도 날씨 불러오는 중…</div>
     </div>
-    <button id="goBtn" type="button">📍 바로가기 (M)</button>
-    <div id="goPanel" class="panel" hidden></div>
+    <button id="goBtn" class="menuBtn" type="button">📍 바로가기 (M)</button>
+    <button id="playBtn" class="menuBtn" type="button">🎉 놀러가기</button>
+    <button id="npcBtn" class="menuBtn" type="button">🧑‍🤝‍🧑 NPC</button>
+    <div id="goPanel" class="panel menuPanel" hidden></div>
+    <div id="playPanel" class="panel menuPanel" hidden></div>
+    <div id="npcPanel" class="panel menuPanel" hidden></div>
+    <div id="voice" class="panel">
+      <button id="micBtn" type="button">🎙️ 마이크 꺼짐</button>
+      <button id="sndBtn" type="button">🔊 소리 켜짐</button>
+      <label class="vol" title="볼륨">🔉<input id="volIn" type="range" min="0" max="100" value="80" aria-label="볼륨" /></label>
+    </div>
     <div id="actions"></div>
     <div id="orderPanel" class="panel" hidden></div>
     <div id="roomChip" class="panel" hidden></div>
     <div id="who" class="panel"><span id="count">1</span>명 산책 중</div>
-    <canvas id="minimap" width="180" height="168"></canvas>
+    <canvas id="minimap" width="220" height="140"></canvas>
     <div id="chat" class="panel">
       <div id="log"></div>
       <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Enter 눌러 채팅" autocomplete="off" /></form>
