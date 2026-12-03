@@ -54,35 +54,74 @@ function jacketMaterials() {
     body: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
     sleeve: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.45, metalness: 0.1 }),
     trim: new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.8 }),
+    plain: new THREE.MeshStandardMaterial({ color: '#1d2a4d', roughness: 0.85 }),
   };
   return jacketMats;
 }
 
-// 아카라카 응원 티셔츠: 파란 바탕, 등에 흰 독수리, 독수리 위에 흰 YONSEI (관중과 구분되게 흰 깃·소맷단)
+// 아카라카 응원 티셔츠: 로열 블루 바탕, 등에 아치형 흰 YONSEI(파란 테두리)와 날개를 치켜든 흰 독수리
 let teeMats = null;
+function drawEagle(g, cx, cy) {
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#1748b8'; g.lineWidth = 1.6;
+  // 날개: V자로 치켜든 깃털 다발 (왼쪽 날개가 더 높이, 끝이 위를 향함)
+  for (const s of [-1, 1]) {
+    const bx = cx + s * 6, by = cy + 4;
+    for (let k = 0; k < 7; k++) {
+      const ang = s > 0 ? 40 + k * 7 : 140 - k * 7;          // 바깥(낮은 각)에서 위(높은 각)로 부채꼴 (도)
+      const rad = (ang * Math.PI) / 180, len = 50 + k * 4;    // 위로 갈수록 긴 깃털 → V자로 치켜든 날개
+      const tx = bx + Math.cos(rad) * len, ty = by - Math.sin(rad) * len;
+      const nx = -Math.sin(rad) * 6, ny = -Math.cos(rad) * 6;
+      g.beginPath();
+      g.moveTo(bx + nx, by + ny);
+      g.quadraticCurveTo((bx + tx) / 2 + nx * 1.6, (by + ty) / 2 + ny * 1.6, tx, ty);
+      g.quadraticCurveTo((bx + tx) / 2 - nx * 1.6, (by + ty) / 2 - ny * 1.6, bx - nx, by - ny);
+      g.closePath(); g.fill(); g.stroke();
+    }
+    // 날개 안쪽 덮깃
+    g.beginPath();
+    g.ellipse(cx + s * 20, cy - 14, 22, 11, s * -0.75, 0, Math.PI * 2);
+    g.fill();
+  }
+  // 몸통: 왼쪽 아래로 내려오는 방향
+  g.beginPath(); g.ellipse(cx - 4, cy + 20, 13, 30, 0.45, 0, Math.PI * 2); g.fill();
+  // 머리와 부리 (왼쪽 아래를 봄)
+  g.beginPath(); g.arc(cx - 20, cy + 42, 10, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(cx - 27, cy + 38); g.lineTo(cx - 40, cy + 46); g.lineTo(cx - 26, cy + 49); g.closePath(); g.fill();
+  g.fillStyle = '#1748b8'; g.beginPath(); g.arc(cx - 22, cy + 40, 1.8, 0, Math.PI * 2); g.fill();
+  // 앞으로 내민 발톱
+  g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.lineCap = 'round';
+  for (const [dx, dy] of [[6, 50], [12, 46]]) {
+    g.beginPath(); g.moveTo(cx + 2, cy + 36); g.lineTo(cx + dx, cy + dy); g.lineTo(cx + dx - 5, cy + dy + 4); g.stroke();
+  }
+  // 깃털 결
+  g.strokeStyle = 'rgba(23,72,184,0.6)'; g.lineWidth = 1.2;
+  for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(cx - 12 + k * 3, cy + 2 + k * 9); g.lineTo(cx + 4 + k * 2, cy + 6 + k * 9); g.stroke(); }
+}
 function akarakaTee() {
   if (teeMats) return teeMats;
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   g.fillStyle = '#1748b8'; g.fillRect(0, 0, 512, 256);
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 512, 10);                              // 흰 목둘레
-  g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('YONSEI', 256, 62);                          // 등판(u=0.5) 위쪽 글씨
-  // 흰 독수리 (날개를 편 실루엣)
-  g.beginPath(); g.ellipse(256, 150, 13, 34, 0, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.arc(256, 108, 11, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.moveTo(256, 106); g.lineTo(272, 112); g.lineTo(258, 116); g.fill(); // 부리
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(256 + s * 8, 134);
-    g.lineTo(256 + s * 78, 96); g.lineTo(256 + s * 68, 118); g.lineTo(256 + s * 86, 120);
-    g.lineTo(256 + s * 62, 140); g.lineTo(256 + s * 74, 150); g.lineTo(256 + s * 12, 162); g.closePath(); g.fill();
-  }
-  g.beginPath(); g.moveTo(244, 180); g.lineTo(268, 180); g.lineTo(280, 206); g.lineTo(232, 206); g.closePath(); g.fill(); // 꽁지
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 7);                 // 흰 목둘레
+  g.fillStyle = '#1748b8'; g.fillRect(0, 2, 512, 2);
+  // 등판(u=0.5 = 가운데)에 아치형 YONSEI: 흰 글자 + 파란 테두리
+  g.font = 'bold 38px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  'YONSEI'.split('').forEach((ch, i) => {
+    const t = (i - 2.5) * 0.115; // 등판 안에 들어오게 좁게
+    g.save(); g.translate(256 + Math.sin(t) * 230, 262 - Math.cos(t) * 205); g.rotate(t);
+    g.lineWidth = 6; g.strokeStyle = '#ffffff'; g.strokeText(ch, 0, 0);
+    g.lineWidth = 2.5; g.strokeStyle = '#1748b8'; g.strokeText(ch, 0, 0);
+    g.fillStyle = '#ffffff'; g.fillText(ch, 0, 0);
+    g.restore();
+  });
+  drawEagle(g, 256, 150);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const plain = new THREE.MeshStandardMaterial({ color: '#1748b8', roughness: 0.85 });
   teeMats = {
-    body: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: '#1748b8', roughness: 0.85 }),
+    // 원기둥 몸통: [옆면, 윗면, 아랫면] — 그림은 옆면에만 (목 부분 윗면에 비치지 않게)
+    body: [new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), plain, plain],
+    sleeve: plain,
   };
   return teeMats;
 }
@@ -105,6 +144,7 @@ export function setOutfit(a, outfit) {
 export function makeAvatar(color, opts = {}) {
   const jm = opts.jacket ? jacketMaterials() : null;
   const cloth = jm ? jm.body : new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.85 });
+  const torsoMat = jm ? [jm.body, jm.plain, jm.plain] : cloth; // 무늬는 옆면에만
   const sleeve = jm ? jm.sleeve : cloth;
   const group = new THREE.Group();
   const pose = new THREE.Group();
@@ -112,7 +152,7 @@ export function makeAvatar(color, opts = {}) {
   group.add(pose);
   pose.add(body);
 
-  const torso = mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.62, 12), cloth, 0, 1.13, 0);
+  const torso = mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.62, 12), torsoMat, 0, 1.13, 0);
   body.add(torso);
   body.add(mesh(new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 1.63, 0));
   body.add(mesh(new THREE.SphereGeometry(0.215, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.65, -0.015));
