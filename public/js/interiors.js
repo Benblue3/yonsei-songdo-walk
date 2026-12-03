@@ -455,13 +455,13 @@ function buildDormRoom(scene) {
   box(g, 0.14, 0.05, OW + 0.05, IX, 2.12, OZ, wood, false);
   box(g, hW - IX, H - 0.01, 0.1, (hW + IX) / 2, (H - 0.01) / 2, EZ1 - 0.05, partMat, false); // 침대 쪽 뒷벽
   addCol(room, (hW + IX) / 2, EZ1 - 0.05, (hW - IX) / 2, 0.06);
-  const MZ = OZ;
-  const mirror = new Reflector(new THREE.PlaneGeometry(0.55, 0.8), { textureWidth: 512, textureHeight: 768, color: 0xc4ccd0, clipBias: 0.003 });
-  mirror.position.set(hW - 0.02, 1.5, MZ); mirror.rotation.y = -Math.PI / 2;  // 방 바깥 벽에서 공간 안쪽(-x)을 바라봄
+  // 거울: 공간에 들어와서 오른쪽 벽(침대 쪽 뒷벽)에, 벽 폭을 가득 채우는 가로로 긴 상반신 거울
+  const MX0 = IX + 0.05, MX1 = hW, MW = MX1 - MX0, MXC = (MX0 + MX1) / 2, MZ = EZ1 - 0.105;
+  const mirror = new Reflector(new THREE.PlaneGeometry(MW, 0.8), { textureWidth: 1024, textureHeight: 576, color: 0xc4ccd0, clipBias: 0.003 });
+  mirror.position.set(MXC, 1.5, MZ); mirror.rotation.y = Math.PI;      // 공간 안쪽(-z, 현관 쪽)을 바라봄
   g.add(mirror);
-  for (const dy of [-0.415, 0.415]) box(g, 0.02, 0.03, 0.61, hW - 0.03, 1.5 + dy, MZ, white, false);
-  for (const dz of [-0.29, 0.29]) box(g, 0.02, 0.86, 0.03, hW - 0.03, 1.5, MZ + dz, white, false);
-  box(g, 0.12, 0.025, 0.5, hW - 0.07, 1.03, MZ, wood, false);           // 거울 아래 작은 선반
+  for (const dy of [-0.415, 0.415]) box(g, MW, 0.03, 0.02, MXC, 1.5 + dy, MZ - 0.005, white, false);
+  box(g, MW, 0.025, 0.12, MXC, 1.03, MZ - 0.06, wood, false);           // 거울 아래 긴 선반
   const nookLight = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), glow('#fffaf0'));
   nookLight.rotation.x = Math.PI / 2; nookLight.position.set((hW + IX) / 2, H - 0.01, EZC); g.add(nookLight);
 
