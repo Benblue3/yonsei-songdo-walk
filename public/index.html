@@ -33,9 +33,12 @@
       <div id="time"></div>
       <div id="weather">송도 날씨 불러오는 중…</div>
     </div>
-    <button id="goBtn" class="menuBtn" type="button">📍 바로가기 (M)</button>
+    <div id="topBtns">
+      <button id="goBtn" class="menuBtn" type="button">📍 바로가기 (M)</button>
+      <button id="voiceBtn" class="menuBtn iconBtn" type="button" title="소리·마이크" aria-label="소리·마이크 설정">🔊</button>
+    </div>
     <div id="goPanel" class="panel menuPanel" hidden></div>
-    <div id="voice" class="panel">
+    <div id="voice" class="panel" hidden>
       <button id="micBtn" type="button">🎙️ 마이크 꺼짐</button>
       <button id="sndBtn" type="button">🔊 소리 켜짐</button>
       <label class="vol" title="볼륨">🔉<input id="volIn" type="range" min="0" max="100" value="80" aria-label="볼륨" /></label>
@@ -43,7 +46,8 @@
     <div id="actions"></div>
     <div id="orderPanel" class="panel" hidden></div>
     <div id="roomChip" class="panel" hidden></div>
-    <div id="music" class="panel" hidden><div class="ttl">🎵 아카라카 배경음악 · YouTube</div><div id="ytWrap"></div></div>
+    <div id="music" class="panel" hidden><div class="ttl"><span>🎵 배경음악 · YouTube</span><button id="musicFold" type="button" title="접으면 음악이 멈춰요">접기</button></div><div id="ytWrap"></div></div>
+    <button id="musicChip" class="panel" type="button" hidden title="배경음악 다시 켜기">🎵</button>
     <div id="who" class="panel"><span id="count">1</span>명 산책 중</div>
     <canvas id="minimap" width="220" height="140"></canvas>
     <div id="chat" class="panel">

@@ -352,7 +352,7 @@ function goItem(num, name, onClick) {
   for (const z of [0, 1, 2, 3, 4, 5]) addZone(z);
 }
 function closeMenus() {
-  goPanel.hidden = orderPanel.hidden = true;
+  goPanel.hidden = orderPanel.hidden = $('voice').hidden = true;
 }
 function toggleGo(force) {
   const show = force === undefined ? goPanel.hidden : force;
@@ -360,6 +360,13 @@ function toggleGo(force) {
   goPanel.hidden = !show;
 }
 $('goBtn').addEventListener('click', () => { toggleGo(); $('goBtn').blur(); });
+// 소리·마이크 설정: 바로가기 옆 작은 아이콘을 눌러야 펼쳐진다
+$('voiceBtn').addEventListener('click', () => {
+  const show = $('voice').hidden;
+  closeMenus();
+  $('voice').hidden = !show;
+  $('voiceBtn').blur();
+});
 
 function teleport(t) {
   if (!t) return;
@@ -411,6 +418,8 @@ const micBtn = $('micBtn'), sndBtn = $('sndBtn'), volIn = $('volIn');
 function renderVoice() {
   micBtn.textContent = voice.micOn ? '🎙️ 마이크 켜짐' : '🎙️ 마이크 꺼짐';
   micBtn.classList.toggle('on', voice.micOn);
+  $('voiceBtn').textContent = voice.soundOn ? '🔊' : '🔇';
+  $('voiceBtn').classList.toggle('live', voice.micOn);
   sndBtn.textContent = voice.soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
   sndBtn.classList.toggle('on', voice.soundOn);
 }
@@ -565,26 +574,35 @@ function drawMinimap() {
 }
 
 // 실내 출입 시 HUD 전환
+// 배경음악: 유튜브 공식 플레이어 (규정상 최소 200x200, 재생 중에는 숨기지 않음 → 접으면 정지)
+let musicFolded = false;
+function startMusic(id) {
+  const music = $('music'), wrap = $('ytWrap');
+  if (music.dataset.video !== id) {
+    wrap.textContent = '';
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&playsinline=1&rel=0`;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture';
+    f.title = '배경음악';
+    wrap.appendChild(f);
+    music.dataset.video = id;
+  }
+  music.hidden = false;
+  $('musicChip').hidden = true;
+}
+function stopMusic() {
+  $('ytWrap').textContent = '';
+  delete $('music').dataset.video;
+  $('music').hidden = true;
+}
+$('musicFold').addEventListener('click', () => { musicFolded = true; stopMusic(); $('musicChip').hidden = false; });
+$('musicChip').addEventListener('click', () => { musicFolded = false; if (room?.youtube) startMusic(room.youtube); $('musicChip').blur(); });
+
 function onRoomChange() {
   env.setIndoor(!!room && !room.outdoor); // 아카라카는 야외라 실제 하늘·날씨
   // 아카라카: 유튜브 공식 플레이어로 배경음악 재생 (들어오면 재생, 나가면 정지)
-  const music = $('music'), wrap = $('ytWrap');
-  if (room?.youtube) {
-    if (music.dataset.video !== room.youtube) {
-      wrap.textContent = '';
-      const f = document.createElement('iframe');
-      f.src = `https://www.youtube.com/embed/${room.youtube}?autoplay=1&loop=1&playlist=${room.youtube}&playsinline=1&rel=0`;
-      f.allow = 'autoplay; encrypted-media; picture-in-picture';
-      f.title = '아카라카 배경음악';
-      wrap.appendChild(f);
-      music.dataset.video = room.youtube;
-    }
-    music.hidden = false;
-  } else if (music.dataset.video) {
-    wrap.textContent = '';
-    delete music.dataset.video;
-    music.hidden = true;
-  }
+  if (room?.youtube) { if (!musicFolded) startMusic(room.youtube); else $('musicChip').hidden = false; }
+  else { stopMusic(); musicFolded = false; $('musicChip').hidden = true; }
   $('minimap').hidden = !!place;
   const chip = $('roomChip');
   chip.hidden = !place;
