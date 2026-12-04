@@ -290,6 +290,11 @@ function computeActions() {
 function renderActions() {
   currentActions = computeActions();
   const k = currentActions.map((a) => a.label).join('|');
+  // 휴대폰: 조이스틱 위 🖐️ 아이콘 (할 수 있는 행동이 있을 때만, 개수 표시)
+  const n = currentActions.length;
+  $('actToggle').hidden = n === 0;
+  $('actCount').textContent = n || '';
+  if (!n) document.body.classList.remove('acts-open');
   if (k === actionsKey) return;
   actionsKey = k;
   actionsEl.textContent = '';
@@ -297,7 +302,11 @@ function renderActions() {
     const b = document.createElement('button'); b.type = 'button';
     const kb = document.createElement('kbd'); kb.textContent = a.hint;
     b.append(kb, document.createTextNode(' ' + a.label));
-    b.addEventListener('click', () => { currentActions.find((x) => x.label === a.label)?.fn(); b.blur(); });
+    b.addEventListener('click', () => {
+      currentActions.find((x) => x.label === a.label)?.fn();
+      b.blur();
+      document.body.classList.remove('acts-open'); // 누르면 다시 접힘
+    });
     actionsEl.appendChild(b);
   }
 }
@@ -360,6 +369,7 @@ function toggleGo(force) {
   goPanel.hidden = !show;
 }
 $('goBtn').addEventListener('click', () => { toggleGo(); $('goBtn').blur(); });
+$('actToggle').addEventListener('click', () => { document.body.classList.toggle('acts-open'); $('actToggle').blur(); });
 // 소리·마이크 설정: 바로가기 옆 작은 아이콘을 눌러야 펼쳐진다
 $('voiceBtn').addEventListener('click', () => {
   const show = $('voice').hidden;

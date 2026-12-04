@@ -136,3 +136,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; col
 @media (max-width: 520px) {
   #minimap { display: none; }
 }
+
+/* 휴대폰: 조작 버튼은 조이스틱 위 작은 아이콘을 눌러야 열림 */
+#actToggle { display: none; }
+@media (pointer: coarse) {
+  #actToggle { display: block; position: fixed; right: 64px; bottom: 190px; width: 40px; height: 40px; padding: 0; border: 0;
+    border-radius: 50%; background: rgba(255,255,255,0.88); font-size: 18px; line-height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); cursor: pointer; }
+  #actToggle[hidden] { display: none; }
+  #actCount { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; }
+  #actions { top: auto; bottom: 238px; right: 12px; left: auto; transform: none; flex-direction: column; align-items: flex-end; }
+  body:not(.acts-open) #actions { display: none; }
+}
